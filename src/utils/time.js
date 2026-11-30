@@ -114,6 +114,13 @@ export function horarioPromo(p) {
 
 export const esDescuentoTarjeta = p => p.tipo === 'tarjeta';
 
+/** Días de lunes a domingo (la base de datos devuelve el horario con los días en cualquier orden) */
+export const SEMANA_DESDE_LUNES = ['Lunes', 'Martes', 'Miércoles', 'Jueves', 'Viernes', 'Sábado', 'Domingo'];
+export function horarioOrdenado(horarios = {}) {
+    const extras = Object.keys(horarios).filter(d => !SEMANA_DESDE_LUNES.includes(d));
+    return Object.fromEntries([...SEMANA_DESDE_LUNES.filter(d => d in horarios), ...extras].map(d => [d, horarios[d]]));
+}
+
 export function promoVigente(p, hoy = new Date()) {
     const dia = `${hoy.getFullYear()}-${String(hoy.getMonth() + 1).padStart(2, '0')}-${String(hoy.getDate()).padStart(2, '0')}`;
     return (!p.desde || p.desde <= dia) && (!p.hasta || p.hasta >= dia);
