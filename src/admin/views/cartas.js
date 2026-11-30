@@ -9,6 +9,7 @@ import { toast, confirmDialog, emptyRow } from '../ui.js';
 import { DIETAS, dietaLocal } from '../../data/metrics.js';
 import { analizarDietasCarta, sugerirDietas } from '../../services/dietas.js';
 import { leerArchivosCarta } from '../carta-archivo.js';
+import { parseMenuText } from '../lector-carta.js';
 
 let localId = null;
 let importPreview = null;
@@ -25,21 +26,7 @@ export function selectCartaLocal(id) { localId = id || null; importPreview = nul
  *   Ceviche clásico ........ $9.500
  *   Papa a la huancaína - 5800
  */
-export function parseMenuText(text) {
-    let categoria = 'Otros';
-    const items = [];
-    for (const raw of text.split('\n')) {
-        const line = raw.trim();
-        if (!line) continue;
-        const match = line.match(/^(.*?)[\s.\-–—:|$]*\$?\s*(\d{1,3}(?:[.,]\d{3})+|\d{3,7})\s*$/);
-        if (match && match[1].trim().length >= 2) {
-            items.push({ nombre: match[1].replace(/[\s.\-–—:|]+$/, '').trim(), categoria, precio: Number(match[2].replace(/[.,]/g, '')) });
-        } else if (line.length <= 40 && !/\d/.test(line)) {
-            categoria = line.replace(/[:\-–—]+$/, '').trim().toLowerCase().replace(/^\p{L}/u, c => c.toUpperCase());
-        }
-    }
-    return items;
-}
+export { parseMenuText };
 
 const clave = nombre => normalize(nombre || '').replace(/[^a-z0-9ñ ]/g, ' ').replace(/\s+/g, ' ').trim();
 const esBebida = categoria => /bebida|trago|cerveza|vino|jugo|cafe|café|coctel|cóctel|schop|licor/i.test(categoria || '');
@@ -98,7 +85,7 @@ function previewHtml(local) {
                             <td class="center"><input id="ip_drink_${i}" type="checkbox" ${p.isDrink ? 'checked' : ''} aria-label="Es bebida"></td>
                             <td><div class="adm-diet-checks">${DIETAS.map(d => `<label title="${esc(d.label)}"><input type="checkbox" id="ip_d_${d.key}_${i}" ${(p.dietas || []).includes(d.key) ? 'checked' : ''} aria-label="${esc(d.label)}">${d.emoji}</label>`).join('')}</div></td>
                             <td class="adm-dup-cell">${problemas[i] ? `⚠️ ${esc(problemas[i])}` : ''}</td>
-                            <td><button class="adm-btn small danger" data-action="adm-import-remove" data-index="${i}" aria-label="Quitar">✕</button></td>
+                            <td class="adm-import-tools">${i > 0 ? `<button class="adm-btn small ghost" data-action="adm-import-unir" data-index="${i}" title="Esta fila es la descripción del plato de arriba" aria-label="Unir como descripción del plato de arriba">⤴</button>` : ''}<button class="adm-btn small danger" data-action="adm-import-remove" data-index="${i}" aria-label="Quitar">✕</button></td>
                         </tr>`).join('')}
                     </tbody>
                 </table>
@@ -370,6 +357,18 @@ registerActions({
         const confirmar = document.querySelector('[data-action="adm-import-confirm"]');
         if (confirmar) confirmar.disabled = problemas.some(Boolean);
     },
+    // "⤴": la fila era la descripción del plato de arriba (el lector la tomó como otro plato)
+    'adm-import-unir': el => {
+        const lista = readPreview();
+        const i = Number(el.dataset.index);
+        if (i < 1 || !lista[i]) return;
+        const arriba = lista[i - 1];
+        const fila = lista[i];
+        arriba.descripcion = [arriba.descripcion, fila.nombre, fila.descripcion].filter(Boolean).join(', ');
+        if (!arriba.precio && fila.precio) arriba.precio = fila.precio;
+        lista.splice(i, 1);
+        mostrarPreview(lista);
+    },
     'adm-import-remove': el => {
         const resto = readPreview();
         resto.splice(Number(el.dataset.index), 1);
@@ -413,7 +412,12 @@ registerActions({
         const nuevos = readPreview();
         if (duplicados(nuevos, menu).some(Boolean)) return toast('Hay platos repetidos o sin nombre. Corrígelos o quítalos primero.', 'error');
         // Los platos llegan con las dietas revisadas en la tabla (sugeridas por la IA o por reglas)
-        const limpio = ({ dudoso, nota, ...p }) => ({ ...p, dietas: p.dietas || sugerirDietas(p) });
+        // La descripción se guarda junto al nombre, entre paréntesis, que es como la app la muestra en la carta
+        const limpio = ({ dudoso, nota, descripcion, ...p }) => ({
+            ...p,
+            nombre: descripcion && !p.nombre.includes('(') ? `${p.nombre} (${descripcion})` : p.nombre,
+            dietas: p.dietas || sugerirDietas({ ...p, descripcion })
+        });
         const guardar = lista => {
             local.menu = lista;
             persist();
@@ -428,7 +432,7 @@ registerActions({
         // Reemplazar: los platos que ya estaban (mismo nombre) conservan su id, foto y likes
         const antes = new Map(menu.map(m => [clave(m.nombre), m]));
         const nueva = nuevos.map(p => {
-            const previo = antes.get(clave(p.nombre));
+            const previo = antes.get(clave(limpio(p).nombre)) || antes.get(clave(p.nombre));
             return previo ? { ...previo, ...limpio(p) } : { ...limpio(p), imagen: '', likes: 0 };
         });
         const borrados = menu.filter(m => !nueva.some(n => clave(n.nombre) === clave(m.nombre))).length;

@@ -93,6 +93,21 @@ function platosDePlanilla(filas) {
 const capitalizar = t => t.toLowerCase().replace(/^\p{L}/u, c => c.toUpperCase());
 
 async function leerPdf(file) {
+    // Primero la IA: entiende columnas, descripciones y tamaños mucho mejor que el texto plano.
+    // Si no está activa (o el PDF es muy grande), se lee el texto del PDF aquí mismo.
+    if (remoto && file.size <= 12 * 1024 * 1024) {
+        try {
+            const datos = await new Promise((resolve, reject) => {
+                const lector = new FileReader();
+                lector.onload = () => resolve(String(lector.result).split(',')[1]);
+                lector.onerror = () => reject(lector.error);
+                lector.readAsDataURL(file);
+            });
+            return { platos: await leerConIa([{ tipo: 'application/pdf', datos }]) };
+        } catch (err) {
+            console.warn('La IA no leyó el PDF; se usa el lector de texto:', err.message);
+        }
+    }
     let pdfjs;
     try {
         pdfjs = await import('pdfjs-dist');
