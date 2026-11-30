@@ -8,7 +8,7 @@ import { estadoBadge, sponsoredBadge, emptyState, ratingStars } from '../ui/card
 import { esc, safeUrl, formatPrice } from '../utils/html.js';
 import { formatTelefono } from '../utils/text.js';
 import { registrarMetrica } from '../services/metricas.js';
-import { estadoHorario, DIAS_SEMANA, formatFechaEvento, promoVigente, horarioPromo, esDescuentoTarjeta } from '../utils/time.js';
+import { estadoHorario, DIAS_SEMANA, formatFechaEvento, promoVigente, horarioPromo, esDescuentoTarjeta, horarioOrdenado } from '../utils/time.js';
 import { requireAccount } from './auth.js';
 import { reviewCard } from './review-card.js';
 import { openReviewForm } from './review-form.js';
@@ -198,7 +198,7 @@ function renderInfo(local) {
 
         <div class="hours-box">
             <h4>🕒 Horarios</h4>
-            ${Object.entries(local.horariosSemana || {}).map(([dia, hora]) => `
+            ${Object.entries(horarioOrdenado(local.horariosSemana)).map(([dia, hora]) => `
                 <div class="hours-row ${dia === hoy ? 'is-today' : ''}"><span>${esc(dia)}${dia === hoy ? ' (hoy)' : ''}</span><span>${esc(hora)}</span></div>
             `).join('')}
             ${local.horarioFeriados ? `<div class="hours-row"><span>Feriados</span><span>${esc(local.horarioFeriados)}</span></div>` : ''}

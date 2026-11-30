@@ -6,6 +6,7 @@
 // Lo propio de cada persona (perfil, favoritos, "quiero ir", seguidos, guardados) se envía al guardar la sesión.
 import { supabase, remoto } from '../services/supabase.js';
 import { db, registrarSincronizacion } from './store.js';
+import { horarioOrdenado } from '../utils/time.js';
 import { state, normalizeUser } from '../state.js';
 import { normalizarCaracteristicas } from './caracteristicas.js';
 
@@ -45,7 +46,7 @@ function localDesdeFila(l, extra) {
         whatsapp: l.whatsapp || '', whatsappReservas: l.whatsapp_reservas || '', instagram: l.instagram || '',
         tiktok: l.tiktok || '', facebook: l.facebook || '', website: l.website || '', cartaUrl: l.carta_url || '',
         descripcion: l.descripcion || '', imagen: l.imagen_url || '', lat: l.lat, lng: l.lng,
-        horariosSemana: l.horarios || {}, horarioFeriados: l.horario_feriados || '', mediosPago: l.medios_pago || '',
+        horariosSemana: horarioOrdenado(l.horarios || {}), horarioFeriados: l.horario_feriados || '', mediosPago: l.medios_pago || '',
         celiacoSeguro: typeof l.celiaco_seguro === 'boolean' ? l.celiaco_seguro : null,
         tematica: l.tematica || '',
         horasPeak: l.horas_peak || '', diasPeak: l.dias_peak || '',
