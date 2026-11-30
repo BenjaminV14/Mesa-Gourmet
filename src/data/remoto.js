@@ -63,7 +63,8 @@ function localDesdeFila(l, extra) {
         promociones: extra.promociones.filter(p => p.local_id === l.id).map(p => ({
             descripcion: p.descripcion, icono: p.icono || '🏷️', metodo: p.metodo || '', dias: p.dias || [],
             horaInicio: (p.hora_inicio || '').slice(0, 5), horaFin: (p.hora_fin || '').slice(0, 5),
-            desde: p.desde || '', hasta: p.hasta || '', tipo: p.tipo || 'promo'
+            desde: p.desde || '', hasta: p.hasta || '', tipo: p.tipo || 'promo',
+            n: p.id // orden en que se crearon (el panel muestra primero las últimas)
         })),
         patrocinio: ultimo ? {
             plan: ultimo.plan, precio: ultimo.precio, desde: ultimo.desde, hasta: ultimo.hasta, pagado: ultimo.pagado,
@@ -108,7 +109,7 @@ export async function cargarTodo({ admin = false } = {}) {
         lista(supabase.from('locales').select('*').order('id')),
         lista(supabase.from('platos').select('*').order('orden')),
         conCuenta(supabase.from('eventos').select('*')),
-        conCuenta(supabase.from('promociones').select('*')),
+        conCuenta(supabase.from('promociones').select('*').order('id')),
         lista(supabase.from('patrocinios').select('*').order('hasta', { ascending: false })),
         lista(supabase.from('resenas').select('*, autor:perfiles!resenas_usuario_id_fkey(id, nombre, username, avatar_url, perfil_publico), resena_fotos(*)').order('creado_at', { ascending: false }).limit(1000)),
         conCuenta(supabase.from('resena_likes').select('resena_id').eq('usuario_id', uid)),

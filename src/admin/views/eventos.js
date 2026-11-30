@@ -13,7 +13,20 @@ import { buscadorLocal } from '../buscador-local.js';
 let localId = null;
 let busqueda = '';
 let verPasados = false;
-let filtroLocal = null; // local elegido arriba: se ve solo lo que tiene activo
+let filtroLocal = null;
+// Cuántas se ven de cada lista antes del botón "Ver más"
+const VISTA = { eventos: 5, promos: 3, tarjetas: 3 };
+const abiertas = new Set();
+
+/** Muestra los primeros n elementos y un botón para ver el resto */
+function recortar(lista, cual, fila, clase = 'adm-list') {
+    const n = VISTA[cual];
+    const todo = abiertas.has(cual) || filtroLocal || busqueda;
+    const visibles = todo ? lista : lista.slice(0, n);
+    const resto = lista.length - n;
+    return `<ul class="${clase}">${visibles.map(fila).join('')}</ul>
+        ${resto > 0 && !filtroLocal && !busqueda ? `<button class="adm-link adm-ver-mas" data-action="adm-ev-ver-mas" data-cual="${cual}">${abiertas.has(cual) ? 'Ver menos' : `Ver ${resto} más`}</button>` : ''}`;
+} // local elegido arriba: se ve solo lo que tiene activo
 let rerender = () => {};
 export function setEventosRerender(fn) { rerender = fn; }
 
@@ -68,7 +81,7 @@ function listaEventos() {
             <button class="adm-btn small danger" data-action="adm-ev-delete" data-local="${e.local.id}" data-id="${esc(e.id)}">Eliminar</button>
         </li>`;
     return `
-        ${proximos.length ? `<ul class="adm-list">${proximos.map(fila).join('')}</ul>` : emptyRow(busqueda ? 'Ningún evento coincide con la búsqueda.' : 'No hay eventos próximos.')}
+        ${proximos.length ? recortar(proximos, 'eventos', fila) : emptyRow(busqueda ? 'Ningún evento coincide con la búsqueda.' : 'No hay eventos próximos.')}
         ${pasados.length && !filtroLocal ? `<button class="adm-link" data-action="adm-ev-pasados">${verPasados ? 'Ocultar' : 'Ver'} ${pasados.length} evento(s) pasado(s)</button>
             ${verPasados ? `<ul class="adm-list is-past">${pasados.map(fila).join('')}</ul>` : ''}` : ''}`;
 }
@@ -79,15 +92,17 @@ function listaPromos(tarjetas = false) {
         .filter(p => esDescuentoTarjeta(p) === tarjetas)
         // Con un local elegido arriba se ven solo las activas (vigentes o programadas)
         .filter(p => !filtroLocal || !promoVencida(p))
-        .filter(p => coincide(p.descripcion, p.metodo, p.local.nombre));
+        .filter(p => coincide(p.descripcion, p.metodo, p.local.nombre))
+        // Primero las últimas que se agregaron (las recién creadas aún no tienen número: van arriba)
+        .sort((a, b) => (b.n ?? Infinity) - (a.n ?? Infinity) || b.i - a.i);
     const estado = p => promoVigente(p) ? '<span class="adm-pill ok">Vigente</span>'
         : promoVencida(p) ? '<span class="adm-pill muted">Vencida</span>' : '<span class="adm-pill info">Programada</span>';
-    return todas.length ? `<ul class="adm-list">${todas.map(p => `
+    return todas.length ? recortar(todas, tarjetas ? 'tarjetas' : 'promos', p => `
         <li>
             <div><b>${esc(p.icono || '🏷️')} ${esc(p.descripcion)}</b> ${estado(p)}
                 <small>${esc(p.local.nombre)} · ${esc(diasPromo(p))} · ${esc(horarioPromo(p))}${p.metodo ? ` · ${esc(p.metodo)}` : ''}${p.desde || p.hasta ? ` · ${p.desde ? `desde ${esc(p.desde)}` : ''} ${p.hasta ? `hasta ${esc(p.hasta)}` : ''}` : ' · sin fecha de término'}</small></div>
             <button class="adm-btn small danger" data-action="adm-promo-delete" data-local="${p.local.id}" data-index="${p.i}">Eliminar</button>
-        </li>`).join('')}</ul>` : emptyRow(busqueda ? 'Nada coincide con la búsqueda.' : tarjetas ? 'Sin descuentos con tarjetas.' : 'Sin promociones.');
+        </li>`) : emptyRow(busqueda ? 'Nada coincide con la búsqueda.' : tarjetas ? 'Sin descuentos con tarjetas.' : 'Sin promociones.');
 }
 
 const selectorLocal = id => buscadorLocal(id, { valor: localId });
@@ -108,24 +123,6 @@ export function renderEventos() {
             <h2>Ver un local</h2>
             ${buscadorLocal('ver_local', { etiqueta: '', valor: filtroLocal, placeholder: 'Busca un local para ver lo que tiene activo…', onElegir: local => { filtroLocal = local.id; preseleccionar(local); refrescarListas(); } })}
             <div id="evResumen">${resumenLocal()}</div>
-        </section>
-        <input class="adm-search" type="search" id="evBuscar" placeholder="Buscar por evento, promoción, banco o local…" value="${esc(busqueda)}" data-input="adm-ev-buscar" aria-label="Buscar eventos y promociones">
-
-        <section class="adm-card">
-            <h2>Cartelera</h2>
-            <div id="evLista">${listaEventos()}</div>
-        </section>
-
-        <section class="adm-card">
-            <h2>Promociones</h2>
-            <p class="adm-help">Con fecha de término, la promoción desaparece sola de la app al día siguiente. Sin fecha, se muestra hasta que la elimines.</p>
-            <div id="promoLista">${listaPromos()}</div>
-        </section>
-
-        <section class="adm-card">
-            <h2>Descuentos con tarjetas</h2>
-            <p class="adm-help">Descuentos por pagar con un banco o tarjeta (ej: 20% con Banco Estado los martes). Se muestran en la ficha del local, en su propia sección.</p>
-            <div id="tarjetaLista">${listaPromos(true)}</div>
         </section>
 
         <div class="adm-two">
@@ -172,12 +169,38 @@ export function renderEventos() {
                 </form>
             </section>
         </div>
+
+        <input class="adm-search" type="search" id="evBuscar" placeholder="Buscar por evento, promoción, banco o local…" value="${esc(busqueda)}" data-input="adm-ev-buscar" aria-label="Buscar eventos y promociones">
+
+        <section class="adm-card">
+            <h2>Cartelera</h2>
+            <div id="evLista">${listaEventos()}</div>
+        </section>
+
+        <section class="adm-card">
+            <h2>Promociones</h2>
+            <p class="adm-help">Con fecha de término, la promoción desaparece sola de la app al día siguiente. Sin fecha, se muestra hasta que la elimines.</p>
+            <div id="promoLista">${listaPromos()}</div>
+        </section>
+
+        <section class="adm-card">
+            <h2>Descuentos con tarjetas</h2>
+            <p class="adm-help">Descuentos por pagar con un banco o tarjeta (ej: 20% con Banco Estado los martes). Se muestran en la ficha del local, en su propia sección.</p>
+            <div id="tarjetaLista">${listaPromos(true)}</div>
+        </section>
+
+
     `;
 }
 
 registerActions({
     'adm-ev-buscar': el => {
         busqueda = el.value;
+        refrescarListas();
+    },
+    'adm-ev-ver-mas': el => {
+        const cual = el.dataset.cual;
+        if (abiertas.has(cual)) abiertas.delete(cual); else abiertas.add(cual);
         refrescarListas();
     },
     'adm-ev-ver-todos': () => {

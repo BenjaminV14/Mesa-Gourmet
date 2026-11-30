@@ -416,3 +416,8 @@ button, input, select, textarea { font: inherit; color: inherit; }
 /* Promociones: horario opcional ("Todo el día") */
 .adm-pr-horas { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
 .adm-pr-horas[hidden] { display: none; }
+
+/* Eventos y promos: "Ver más" y herramientas de la revisión de cartas */
+.adm-ver-mas { margin-top: 6px; font-weight: 600; }
+.adm-import-tools { white-space: nowrap; }
+.adm-import-tools .adm-btn + .adm-btn { margin-left: 4px; }
