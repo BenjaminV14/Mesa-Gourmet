@@ -5,7 +5,7 @@ import { db, persist, getLocal } from '../../data/store.js';
 import { registerActions } from '../../ui/actions.js';
 import { esc } from '../../utils/html.js';
 import { normalize } from '../../utils/text.js';
-import { DIAS_SEMANA, formatFechaEvento, promoVigente, horarioPromo, esDescuentoTarjeta } from '../../utils/time.js';
+import { DIAS_SEMANA, formatFechaEvento, promoVigente, horarioPromo, esDescuentoTarjeta, diasPromo } from '../../utils/time.js';
 import { field, textarea, val, toast, confirmDialog, emptyRow } from '../ui.js';
 import { nuevoId } from '../../utils/id.js';
 import { buscadorLocal } from '../buscador-local.js';
@@ -85,15 +85,15 @@ function listaPromos(tarjetas = false) {
     return todas.length ? `<ul class="adm-list">${todas.map(p => `
         <li>
             <div><b>${esc(p.icono || '🏷️')} ${esc(p.descripcion)}</b> ${estado(p)}
-                <small>${esc(p.local.nombre)} · ${(p.dias || []).map(d => DIAS_SEMANA[d].slice(0, 3)).join(', ')} · ${esc(horarioPromo(p))}${p.metodo ? ` · ${esc(p.metodo)}` : ''}${p.desde || p.hasta ? ` · ${p.desde ? `desde ${esc(p.desde)}` : ''} ${p.hasta ? `hasta ${esc(p.hasta)}` : ''}` : ' · sin fecha de término'}</small></div>
+                <small>${esc(p.local.nombre)} · ${esc(diasPromo(p))} · ${esc(horarioPromo(p))}${p.metodo ? ` · ${esc(p.metodo)}` : ''}${p.desde || p.hasta ? ` · ${p.desde ? `desde ${esc(p.desde)}` : ''} ${p.hasta ? `hasta ${esc(p.hasta)}` : ''}` : ' · sin fecha de término'}</small></div>
             <button class="adm-btn small danger" data-action="adm-promo-delete" data-local="${p.local.id}" data-index="${p.i}">Eliminar</button>
         </li>`).join('')}</ul>` : emptyRow(busqueda ? 'Nada coincide con la búsqueda.' : tarjetas ? 'Sin descuentos con tarjetas.' : 'Sin promociones.');
 }
 
 const selectorLocal = id => buscadorLocal(id, { valor: localId });
 
-const diasHtml = pref => `<fieldset class="adm-days full"><legend>Días</legend>
-    ${[1, 2, 3, 4, 5, 6, 0].map(d => `<label><input type="checkbox" id="${pref}_d_${d}"> ${DIAS_SEMANA[d].slice(0, 3)}</label>`).join('')}
+const diasHtml = (pref, todos = false) => `<fieldset class="adm-days full"><legend>Días</legend>
+    ${[1, 2, 3, 4, 5, 6, 0].map(d => `<label><input type="checkbox" id="${pref}_d_${d}" ${todos ? 'checked' : ''}> ${DIAS_SEMANA[d].slice(0, 3)}</label>`).join('')}
     <button type="button" class="adm-link" data-action="adm-ev-todos-dias" data-pref="${pref}">Todos</button>
 </fieldset>`;
 const diasMarcados = pref => [0, 1, 2, 3, 4, 5, 6].filter(d => document.getElementById(`${pref}_d_${d}`).checked);
@@ -146,11 +146,15 @@ export function renderEventos() {
                     ${field('Descripción', 'pr_desc', '', { placeholder: 'Ej: 2x1 en schop', full: true })}
                     ${field('Ícono (emoji)', 'pr_icono', '🏷️', { attrs: 'maxlength="4"' })}
                     ${field('Medio de pago', 'pr_metodo', '', { placeholder: 'Ej: Débito Banco Estado' })}
-                    ${field('Desde (hora)', 'pr_ini', '18:00', { type: 'time' })}
-                    ${field('Hasta (hora)', 'pr_fin', '21:00', { type: 'time' })}
-                    ${field('Vigente desde (fecha)', 'pr_desde', '', { type: 'date' })}
-                    ${field('Vigente hasta (fecha)', 'pr_hasta', '', { type: 'date' })}
-                    ${diasHtml('pr')}
+                    <label class="adm-check full"><input type="checkbox" id="pr_todo_dia" data-change="adm-pr-todo-dia" checked> Todo el día (sin horario)</label>
+                    <div class="adm-pr-horas full" id="prHoras" hidden>
+                        ${field('Desde (hora)', 'pr_ini', '', { type: 'time' })}
+                        ${field('Hasta (hora)', 'pr_fin', '', { type: 'time' })}
+                    </div>
+                    ${field('Vigente desde (fecha, opcional)', 'pr_desde', '', { type: 'date' })}
+                    ${field('Vigente hasta (fecha, opcional)', 'pr_hasta', '', { type: 'date' })}
+                    <p class="adm-help full">Sin fechas, la promoción no vence: se muestra hasta que la elimines. Vienen marcados todos los días; desmarca los que no tengan la promo.</p>
+                    ${diasHtml('pr', true)}
                     <div class="adm-form-actions full"><span></span><button class="adm-btn primary" type="submit">Agregar promoción</button></div>
                 </form>
             </section>
@@ -181,6 +185,9 @@ registerActions({
         const q = document.getElementById('ver_local_q');
         if (q) { q.value = ''; document.getElementById('ver_local').value = ''; }
         refrescarListas();
+    },
+    'adm-pr-todo-dia': el => {
+        document.getElementById('prHoras').hidden = el.checked;
     },
     'adm-ev-todos-dias': el => {
         const cajas = [0, 1, 2, 3, 4, 5, 6].map(d => document.getElementById(`${el.dataset.pref}_d_${d}`));
@@ -224,6 +231,10 @@ document.addEventListener('submit', e => {
         e.preventDefault();
         const descripcion = val('pr_desc');
         const dias = diasMarcados('pr');
+        const todoElDia = document.getElementById('pr_todo_dia').checked;
+        const horaInicio = todoElDia ? '' : val('pr_ini');
+        const horaFin = todoElDia ? '' : val('pr_fin');
+        if (!todoElDia && (!horaInicio || !horaFin)) return toast('Escribe el horario de la promo, o marca "Todo el día".', 'error');
         if (!descripcion) return toast('Escribe la descripción de la promoción.', 'error');
         if (!dias.length) return toast('Elige al menos un día.', 'error');
         const desde = val('pr_desde');
@@ -233,7 +244,7 @@ document.addEventListener('submit', e => {
         if (!local) return toast('Elige el local en la lista que aparece al escribir su nombre.', 'error');
         localId = local.id;
         local.promociones = [...(local.promociones || []), {
-            descripcion, icono: val('pr_icono') || '🏷️', metodo: val('pr_metodo'), dias, horaInicio: val('pr_ini'), horaFin: val('pr_fin'), desde, hasta
+            descripcion, icono: val('pr_icono') || '🏷️', metodo: val('pr_metodo'), dias, horaInicio, horaFin, desde, hasta
         }];
         persist();
         toast(`Promoción agregada a ${local.nombre}`);

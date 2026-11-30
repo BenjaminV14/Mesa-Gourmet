@@ -114,6 +114,15 @@ export function horarioPromo(p) {
 
 export const esDescuentoTarjeta = p => p.tipo === 'tarjeta';
 
+/** "Todos los días", "Lun a vie", o la lista de días de una promoción */
+export function diasPromo(p) {
+    const d = [...new Set(p.dias || [])];
+    if (d.length === 7) return 'Todos los días';
+    const nombres = ['Dom', 'Lun', 'Mar', 'Mié', 'Jue', 'Vie', 'Sáb'];
+    if (d.length === 5 && [1, 2, 3, 4, 5].every(x => d.includes(x))) return 'Lun a vie';
+    return [1, 2, 3, 4, 5, 6, 0].filter(x => d.includes(x)).map(x => nombres[x]).join(', ');
+}
+
 /** Días de lunes a domingo (la base de datos devuelve el horario con los días en cualquier orden) */
 export const SEMANA_DESDE_LUNES = ['Lunes', 'Martes', 'Miércoles', 'Jueves', 'Viernes', 'Sábado', 'Domingo'];
 export function horarioOrdenado(horarios = {}) {

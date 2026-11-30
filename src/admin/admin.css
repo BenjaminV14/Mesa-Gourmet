@@ -412,3 +412,7 @@ button, input, select, textarea { font: inherit; color: inherit; }
 .adm-q-app.is-conflict { margin-top: 8px; padding: 8px 10px; border-radius: 8px; background: #fff4e5; border: 1px solid #f3c98b; }
 .adm-q-conflict { margin-top: 4px !important; color: #8a4b00; font-size: .8rem; }
 .adm-q-conflict .adm-link { font-size: .8rem; font-weight: 600; }
+
+/* Promociones: horario opcional ("Todo el día") */
+.adm-pr-horas { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+.adm-pr-horas[hidden] { display: none; }

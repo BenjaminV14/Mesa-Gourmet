@@ -8,7 +8,7 @@ import { estadoBadge, sponsoredBadge, emptyState, ratingStars } from '../ui/card
 import { esc, safeUrl, formatPrice } from '../utils/html.js';
 import { formatTelefono } from '../utils/text.js';
 import { registrarMetrica } from '../services/metricas.js';
-import { estadoHorario, DIAS_SEMANA, formatFechaEvento, promoVigente, horarioPromo, esDescuentoTarjeta, horarioOrdenado } from '../utils/time.js';
+import { estadoHorario, DIAS_SEMANA, formatFechaEvento, promoVigente, horarioPromo, esDescuentoTarjeta, horarioOrdenado, diasPromo } from '../utils/time.js';
 import { requireAccount } from './auth.js';
 import { reviewCard } from './review-card.js';
 import { openReviewForm } from './review-form.js';
@@ -315,7 +315,7 @@ function renderEventos(local) {
                     <span class="promo-icon">${esc(p.icono || '💳')}</span>
                     <div>
                         <h4>${esc(p.descripcion)}</h4>
-                        <p>${(p.dias || []).map(d => DIAS_SEMANA[d]).join(', ')} · ${esc(horarioPromo(p))}${p.hasta ? ` · hasta el ${esc(p.hasta.split('-').reverse().join('-'))}` : ''}</p>
+                        <p>${esc(diasPromo(p))} · ${esc(horarioPromo(p))}${p.hasta ? ` · hasta el ${esc(p.hasta.split('-').reverse().join('-'))}` : ''}</p>
                     </div>
                     ${promoActiva(p) ? '<span class="badge estado-abierto">Hoy</span>' : ''}
                 </div>`;
@@ -339,7 +339,7 @@ function renderEventos(local) {
                     <span class="promo-icon">${esc(p.icono || '🏷️')}</span>
                     <div>
                         <h4>${esc(p.descripcion)}</h4>
-                        <p>${(p.dias || []).map(d => DIAS_SEMANA[d]).join(', ')} · ${esc(horarioPromo(p))}</p>
+                        <p>${esc(diasPromo(p))} · ${esc(horarioPromo(p))}</p>
                         ${p.metodo ? `<p>Pago: ${esc(p.metodo)}</p>` : ''}
                     </div>
                     ${promoActiva(p) ? '<span class="badge estado-abierto">Activa ahora</span>' : ''}
