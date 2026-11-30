@@ -2,7 +2,7 @@
 // Cada respuesta se guarda sola y, si la pregunta está conectada a un dato de la app
 // (baño, WiFi, horario, Instagram...), la ficha del local se actualiza al instante.
 // También se edita aquí el banco de preguntas: texto, sugerencia, sección y a qué dato va.
-import { db, persist, getLocal } from '../../data/store.js';
+import { db, persist, getLocal, siguienteIdLocal } from '../../data/store.js';
 import { registerActions } from '../../ui/actions.js';
 import { esc } from '../../utils/html.js';
 import { normalize } from '../../utils/text.js';
@@ -47,7 +47,7 @@ function usoPill(uso) {
 // =================== LOCALES ===================
 
 export function crearLocal(nombre, extra = {}) {
-    const id = Math.max(0, ...db.locales.map(l => l.id)) + 1;
+    const id = siguienteIdLocal();
     const local = {
         id, nombre, tipo: 'Restaurante', lat: TALCA_CENTER.lat, lng: TALCA_CENTER.lng,
         menu: [], promociones: [], eventos: [], distinciones: [], etiquetas: [], caracteristicas: [], caracteristicasDetalle: {},

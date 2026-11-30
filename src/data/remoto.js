@@ -362,7 +362,7 @@ function tomarFoto() {
     };
 }
 
-// Inserta una fila con columnas nuevas (actualizacion-6.sql); si la base aún no las tiene, la inserta sin ellas
+// Inserta una fila con columnas nuevas (actualizacion-7-seguridad.sql); si la base aún no las tiene, la inserta sin ellas
 async function insertarConNuevas(tabla, fila, nuevas) {
     const { error } = await supabase.from(tabla).insert({ ...fila, ...nuevas });
     if (!error) return;
@@ -456,6 +456,10 @@ async function sincronizarDatos() {
     }
 
     if (esAdmin) {
+        // Dos locales con el mismo número se pisarían al guardar: mejor avisar que perder uno en silencio
+        const ids = todosLosLocales().map(l => l.id);
+        const repetido = ids.find((id, i) => ids.indexOf(id) !== i);
+        if (repetido !== undefined) throw new Error(`Hay dos locales con el número ${repetido}. Recarga el panel y vuelve a crear el local nuevo.`);
         // Locales (abiertos y archivados) y todo lo que cuelga de ellos
         for (const l of todosLosLocales()) {
             const id = l.id;

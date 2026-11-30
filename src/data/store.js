@@ -170,3 +170,11 @@ export function addReport(report) {
     db.reports.unshift({ id: nuevoId(), fecha: new Date().toISOString(), estado: 'abierto', ...report });
     persist();
 }
+
+/**
+ * Id para un local nuevo. Cuenta también los locales cerrados (archivados): si no, un local nuevo
+ * podía recibir el mismo número que uno archivado y no se guardaba en la base de datos.
+ */
+export function siguienteIdLocal() {
+    return Math.max(0, ...db.locales.map(l => l.id), ...(db.localesCerrados || []).map(l => l.id)) + 1;
+}
