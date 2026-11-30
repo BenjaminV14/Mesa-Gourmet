@@ -254,8 +254,11 @@ function filaDePerfil(u) {
 
 async function subirImagen(bucket, path, dataUrl) {
     const blob = await (await fetch(dataUrl)).blob();
-    const { error } = await supabase.storage.from(bucket).upload(path, blob, { contentType: blob.type || 'image/jpeg', upsert: true });
-    if (error) throw error;
+    // Sin "upsert": reemplazar un archivo exige permisos de lectura y edición que nadie tiene en el bucket,
+    // y Supabase rechazaba TODAS las subidas ("new row violates row-level security policy").
+    // Cada ruta es única; si el archivo ya está (un reintento), se usa el que ya se subió.
+    const { error } = await supabase.storage.from(bucket).upload(path, blob, { contentType: blob.type || 'image/jpeg' });
+    if (error && !/already exists|duplicate/i.test(error.message || '') && String(error.statusCode) !== '409') throw error;
     return path;
 }
 
