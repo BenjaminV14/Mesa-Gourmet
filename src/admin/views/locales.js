@@ -6,7 +6,7 @@ import { DIAS_SEMANA, estadoHorario } from '../../utils/time.js';
 import { isSponsored } from '../../features/sponsors.js';
 import { notaActual, DIETAS as DIETAS_APP } from '../../data/metrics.js';
 import { CARACTERISTICAS_KEYWORDS } from '../survey.js';
-import { banco, eliminarLocal } from './encuesta-form.js';
+import { banco, eliminarLocal, sincronizarEncuestaDesdeLocal } from './encuesta-form.js';
 import { field, textarea, val, toast, confirmDialog, statusPill } from '../ui.js';
 import { compressImage } from '../../services/ai.js';
 
@@ -257,9 +257,16 @@ function saveForm(event) {
 
     if (editingId === 'nuevo') {
         const id = siguienteIdLocal();
-        db.locales.push({ id, menu: [], promociones: [], eventos: [], distinciones: [], ...datos });
+        const local = { id, menu: [], promociones: [], eventos: [], distinciones: [], ...datos };
+        db.locales.push(local);
+        // El local nuevo queda también en "Encuesta a locales", con lo ya anotado como respuestas
+        sincronizarEncuestaDesdeLocal(local);
     } else {
-        Object.assign(getLocal(editingId), datos);
+        const local = getLocal(editingId);
+        const antes = JSON.parse(JSON.stringify(local));
+        Object.assign(local, datos);
+        // Lo que cambió en la ficha se actualiza en las respuestas de la encuesta
+        sincronizarEncuestaDesdeLocal(local, antes);
     }
     persist();
     toast('Local guardado');

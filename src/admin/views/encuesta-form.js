@@ -7,7 +7,7 @@ import { registerActions } from '../../ui/actions.js';
 import { esc } from '../../utils/html.js';
 import { normalize } from '../../utils/text.js';
 import { TALCA_CENTER } from '../../state.js';
-import { TARGETS, planImport } from '../survey.js';
+import { TARGETS, planImport, respuestaDesdeLocal, CAMPOS_TEXTO } from '../survey.js';
 import { SECCIONES, DEFAULT_PREGUNTAS } from '../preguntas.js';
 import { toast, confirmDialog } from '../ui.js';
 import { dietaLocal } from '../../data/metrics.js';
@@ -110,28 +110,73 @@ function respuestaDe(local, p) {
     return r[p.id] ?? r[p.texto] ?? '';
 }
 
-/** Aplica todas las respuestas conectadas del local a sus datos en la app. Devuelve los avisos. */
-function aplicarRespuestas(local) {
-    const preguntas = banco();
-    const r = {};
-    const mapping = {};
-    for (const p of preguntas) {
-        if (p.uso === 'interno' || p.uso === 'ignorar') continue;
-        const valor = String(respuestaDe(local, p)).trim();
-        if (!valor) continue;
-        r[p.id] = valor;
-        mapping[p.id] = p.uso;
-    }
-    const nombreP = preguntas.find(p => p.uso === 'nombre');
-    const nombre = (nombreP && String(respuestaDe(local, nombreP)).trim()) || local.nombre;
-    r.__nombre = nombre;
-    mapping.__nombre = 'nombre';
-    // Se compara contra una copia con el nombre nuevo para que planImport reconozca al local
-    const [plan] = planImport([{ fila: 'Formulario', respuestas: r }], mapping, [{ ...local, nombre }]);
-    Object.assign(local, plan.resultado, { nombre });
+/**
+ * Lleva a la ficha del local SOLO la respuesta que se acaba de escribir. Antes se volvían a aplicar todas
+ * las respuestas en cada tecla, y una respuesta antigua pisaba lo que se había corregido en "Locales".
+ * Devuelve los avisos.
+ */
+function aplicarRespuesta(local, p) {
     local.encuesta.actualizada = new Date().toISOString();
+    if (!p || p.uso === 'interno' || p.uso === 'ignorar') { persist(); return []; }
+    const valor = String(respuestaDe(local, p)).trim();
+    if (p.uso === 'nombre') {
+        if (valor) local.nombre = valor;
+        persist();
+        return [];
+    }
+    if (!valor) {
+        // Borrar la respuesta de un dato de texto lo borra de la ficha; en las de Sí o No no cambia nada
+        if (CAMPOS_TEXTO.includes(p.uso)) local[p.uso] = '';
+        if (p.uso === 'correoLocal' && local.contacto) local.contacto = { ...local.contacto, email: '' };
+        persist();
+        return [];
+    }
+    const [plan] = planImport([{ fila: 'Formulario', respuestas: { __nombre: local.nombre, [p.id]: valor } }],
+        { __nombre: 'nombre', [p.id]: p.uso }, [local]);
+    Object.assign(local, plan.resultado, { nombre: local.nombre });
     persist();
     return plan.avisos.filter(a => !a.startsWith('Local nuevo'));
+}
+
+const conectada = p => p.uso !== 'interno' && p.uso !== 'ignorar';
+
+/** ¿La respuesta, llevada a la ficha, deja el mismo dato que la ficha tiene hoy? */
+function coincide(local, p, respuesta) {
+    const copia = JSON.parse(JSON.stringify(local));
+    const [plan] = planImport([{ fila: 'x', respuestas: { __nombre: copia.nombre, [p.id]: respuesta } }],
+        { __nombre: 'nombre', [p.id]: p.uso }, [copia]);
+    return respuestaDesdeLocal({ ...copia, ...plan.resultado }, p.uso) === respuestaDesdeLocal(local, p.uso);
+}
+
+/**
+ * Lleva los datos de la ficha (lo que se anotó en "Locales") a las respuestas de la encuesta.
+ * - Con "antes" (la ficha antes de guardar): solo se tocan las preguntas cuyo dato cambió.
+ * - Sin "antes": se completan las preguntas vacías (un local recién creado o que nunca se encuestó).
+ *   Las respuestas que ya existen no se tocan.
+ * Devuelve cuántas respuestas cambiaron.
+ */
+export function sincronizarEncuestaDesdeLocal(local, antes = null) {
+    const r = respuestas(local);
+    let cambios = 0;
+    for (const p of banco().filter(conectada)) {
+        const nuevo = respuestaDesdeLocal(local, p.uso);
+        const actual = String(respuestaDe(local, p)).trim();
+        if (antes) {
+            if (nuevo === respuestaDesdeLocal(antes, p.uso)) continue;
+            // Se quitó el dato en la ficha: las de Sí o No quedan en "No" si ya tenían respuesta; las de texto se vacían
+            const valor = nuevo || (actual && /^(car|det):/.test(p.uso) ? 'No' : '');
+            if (valor === actual) continue;
+            if (valor) r[p.id] = valor; else delete r[p.id];
+            cambios++;
+        } else if (!actual && nuevo) {
+            r[p.id] = nuevo;
+            cambios++;
+        }
+        // Si la respuesta y la ficha dicen cosas distintas, no se decide solo: la pregunta lo muestra
+        // con dos botones ("Usar la respuesta" / "Usar lo de la ficha")
+    }
+    if (cambios) local.encuesta.actualizada = new Date().toISOString();
+    return cambios;
 }
 
 // =================== VISTA: RESPONDER ===================
@@ -181,7 +226,27 @@ function preguntaHtml(local, p) {
 function enApp(local, p) {
     if (p.uso === 'interno' || p.uso === 'ignorar') return '';
     const v = valorEnApp(local, p.uso);
-    return `<p class="adm-q-app" data-qapp="${esc(p.id)}">📱 En la app hoy: ${v ? `<b>${esc(v)}</b>` : '<i>sin dato</i>'}</p>`;
+    const resp = String(respuestaDe(local, p)).trim();
+    // La respuesta y la ficha (Locales) no dicen lo mismo: se elige cuál vale
+    const distinto = resp && p.uso !== 'nombre' && !coincide(local, p, resp);
+    return `<div class="adm-q-app ${distinto ? 'is-conflict' : ''}" data-qapp="${esc(p.id)}">
+        <p>📱 En la app hoy: ${v ? `<b>${esc(v)}</b>` : '<i>sin dato</i>'}</p>
+        ${distinto ? `<p class="adm-q-conflict">⚠️ La respuesta no coincide con la ficha del local.
+            <button type="button" class="adm-link" data-action="adm-ans-usar-resp" data-q="${esc(p.id)}">Usar la respuesta</button>
+            · <button type="button" class="adm-link" data-action="adm-ans-usar-app" data-q="${esc(p.id)}">Usar lo de la ficha</button></p>` : ''}
+    </div>`;
+}
+
+/** Repinta una pregunta (su campo y lo que muestra la app) después de cambiarla con un botón */
+function refrescarPregunta(local, p) {
+    const valor = String(respuestaDe(local, p));
+    const campo = document.getElementById(`ans-${p.id}`);
+    if (campo) campo.value = valor;
+    document.querySelector(`[data-qbox="${CSS.escape(p.id)}"]`)?.classList.toggle('is-done', !!valor.trim());
+    document.querySelectorAll('[data-qapp]').forEach(el => {
+        const q = banco().find(x => x.id === el.dataset.qapp);
+        if (q) el.outerHTML = enApp(local, q);
+    });
 }
 
 function renderLocalForm(local) {
@@ -253,7 +318,7 @@ function guardarRespuesta(qid, valor) {
     // Si existía la respuesta guardada por texto (importada), se reemplaza por la del id
     const p = banco().find(x => x.id === qid);
     if (p && p.texto in local.encuesta.respuestas) delete local.encuesta.respuestas[p.texto];
-    const avisos = aplicarRespuestas(local);
+    const avisos = aplicarRespuesta(local, p);
     const { hechas, total } = progreso(local);
     document.getElementById('admSurveyCount').textContent = `${hechas} de ${total} respondidas`;
     document.querySelector('#admSurveyStatus .adm-progress span').style.width = `${Math.round(hechas / total * 100)}%`;
@@ -314,8 +379,34 @@ export function renderPreguntas() {
 const pregunta = id => banco().find(p => p.id === id);
 
 registerActions({
-    'adm-ans-local': el => { localId = el.value ? Number(el.value) : null; rerender(); },
+    'adm-ans-local': el => {
+        localId = el.value ? Number(el.value) : null;
+        // Lo que ya está en la ficha (anotado en "Locales") aparece como respuesta en las preguntas vacías
+        const local = localId ? getLocal(localId) : null;
+        if (local && sincronizarEncuestaDesdeLocal(local)) persist();
+        rerender();
+    },
     'adm-ans-pending': el => { soloPendientes = el.checked; rerender(); },
+    'adm-ans-usar-resp': el => {
+        const local = getLocal(localId);
+        const p = pregunta(el.dataset.q);
+        if (!local || !p) return;
+        const avisos = aplicarRespuesta(local, p);
+        refrescarPregunta(local, p);
+        toast(avisos.length ? avisos[0] : 'La ficha del local se actualizó con la respuesta', avisos.length ? 'error' : undefined);
+    },
+    'adm-ans-usar-app': el => {
+        const local = getLocal(localId);
+        const p = pregunta(el.dataset.q);
+        if (!local || !p) return;
+        const r = respuestas(local);
+        const valor = respuestaDesdeLocal(local, p.uso) || (/^(car|det):/.test(p.uso) ? 'No' : '');
+        if (valor) r[p.id] = valor; else delete r[p.id];
+        local.encuesta.actualizada = new Date().toISOString();
+        persist();
+        refrescarPregunta(local, p);
+        toast('La respuesta se cambió por lo que dice la ficha');
+    },
     'adm-ans-new': () => {
         creando = true;
         rerender();
