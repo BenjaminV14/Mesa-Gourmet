@@ -1,4 +1,4 @@
--- Pruebas de actualizacion-6.sql (fecha de fotos, revisión de comentarios y métricas sin inflar). Imprime OK o FALLA.
+-- Pruebas de actualizacion-7-seguridad.sql (fecha de fotos, revisión de comentarios y métricas sin inflar). Imprime OK o FALLA.
 \set ON_ERROR_STOP off
 insert into auth.users (id, email, raw_user_meta_data) values
   ('77777777-7777-7777-7777-777777777777', 'pepa@mg.cl', '{"nombre":"Pepa"}') on conflict do nothing;

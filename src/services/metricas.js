@@ -8,7 +8,7 @@ import { state, isLoggedIn } from '../state.js';
 const MAXIMO_DEMO = 5000;
 
 // Número al azar que identifica a este navegador (sin datos personales): así cada persona sin cuenta
-// cuenta una sola vez por local cada 30 minutos (ver limitar_metricas en actualizacion-6.sql)
+// cuenta una sola vez por local cada 30 minutos (ver limitar_metricas en actualizacion-7-seguridad.sql)
 function visitante() {
     try {
         let id = localStorage.getItem('mg:visitante');
@@ -25,7 +25,7 @@ export function registrarMetrica(localId, tipo) {
     if (remoto) {
         const fila = { local_id: localId, tipo, usuario_id: /^[0-9a-f-]{36}$/i.test(usuarioId || '') ? usuarioId : null };
         supabase.from('metricas_locales').insert({ ...fila, visitante: visitante() })
-            // Si la base aún no tiene la columna "visitante" (actualizacion-6.sql), se registra sin ella
+            // Si la base aún no tiene la columna "visitante" (actualizacion-7-seguridad.sql), se registra sin ella
             .then(({ error }) => { if (error && /visitante|column|PGRST204/i.test(`${error.code} ${error.message}`)) return supabase.from('metricas_locales').insert(fila); })
             .then(() => {}, () => {});
         return;

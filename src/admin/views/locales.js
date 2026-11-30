@@ -1,5 +1,5 @@
 // Locales: crear, editar y eliminar la ficha de cada local
-import { db, persist, getLocal, cerrarLocal, reactivarLocal } from '../../data/store.js';
+import { db, persist, getLocal, cerrarLocal, reactivarLocal, siguienteIdLocal } from '../../data/store.js';
 import { registerActions } from '../../ui/actions.js';
 import { esc, safeUrl } from '../../utils/html.js';
 import { DIAS_SEMANA, estadoHorario } from '../../utils/time.js';
@@ -256,7 +256,7 @@ function saveForm(event) {
     };
 
     if (editingId === 'nuevo') {
-        const id = Math.max(0, ...db.locales.map(l => l.id)) + 1;
+        const id = siguienteIdLocal();
         db.locales.push({ id, menu: [], promociones: [], eventos: [], distinciones: [], ...datos });
     } else {
         Object.assign(getLocal(editingId), datos);
