@@ -500,3 +500,53 @@ export function planImport(responses, mapping, locales) {
         };
     });
 }
+
+// =================== DE LA FICHA A LA ENCUESTA ===================
+// Lo que se anota en "Locales" se escribe también como respuesta en la encuesta, con el mismo formato
+// que entiende la encuesta (así, si después se edita la respuesta, el dato vuelve a la ficha igual).
+
+const ORDEN_SEMANA = [1, 2, 3, 4, 5, 6, 0];
+const TEXTO_SIMPLE = ['nombre', 'tipo', 'direccion', 'slogan', 'referencia', 'notaAcceso', 'horarioFeriados', 'mediosPago',
+    'tematica', 'horasPeak', 'diasPeak', 'descripcion', 'website', 'cartaUrl', 'telefono', 'facebook', 'beneficioTop50'];
+
+/** Horario de la ficha como texto: "Lunes a miércoles 12:00 - 22:00; Sábado 18:00 - 23:30; Domingo cerrado" */
+export function horarioComoTexto(horarios = {}) {
+    if (!Object.values(horarios).some(v => v && v !== 'Cerrado')) return '';
+    const grupos = [];
+    for (const i of ORDEN_SEMANA) {
+        const v = horarios[DIAS[i]] || 'Cerrado';
+        const ultimo = grupos[grupos.length - 1];
+        if (ultimo && ultimo.v === v) ultimo.hasta = i; else grupos.push({ desde: i, hasta: i, v });
+    }
+    return grupos.map(g => {
+        const dias = g.desde === g.hasta ? DIAS[g.desde] : `${DIAS[g.desde]} a ${DIAS[g.hasta].toLowerCase()}`;
+        return `${dias} ${g.v === 'Cerrado' ? 'cerrado' : g.v}`;
+    }).join('; ');
+}
+
+/**
+ * Respuesta de la encuesta que corresponde al dato de la ficha (vacío si la ficha no tiene ese dato).
+ * Solo para preguntas conectadas a la app; las "solo para ti" no se tocan.
+ */
+export function respuestaDesdeLocal(local, uso) {
+    if (!uso || uso === 'interno' || uso === 'ignorar') return '';
+    if (uso.startsWith('car:') || uso.startsWith('det:')) {
+        const car = uso.slice(4);
+        if (!(local.caracteristicas || []).includes(car)) return '';
+        const detalle = local.caracteristicasDetalle?.[car];
+        return detalle ? `Sí, ${detalle}` : 'Sí';
+    }
+    if (TEXTO_SIMPLE.includes(uso)) return String(local[uso] ?? '').trim();
+    if (uso === 'whatsapp') return local.whatsapp ? `+${String(local.whatsapp).replace(/^\+/, '')}` : '';
+    if (uso === 'instagram' || uso === 'tiktok') return local[uso] ? `@${local[uso]}` : '';
+    if (uso === 'horario') return horarioComoTexto(local.horariosSemana);
+    if (uso === 'correoLocal') return local.contacto?.email || '';
+    if (uso === 'top50:recibe') return local.contacto?.recibeTop50 === true ? 'Sí' : local.contacto?.recibeTop50 === false && local.contacto?.email ? 'No' : '';
+    if (uso === 'celiacoSeguro') return local.celiacoSeguro === true ? 'Sí' : local.celiacoSeguro === false ? 'No' : '';
+    if (uso === 'etiquetas') return (local.etiquetas || []).join(', ');
+    if (uso === 'coords') return local.lat && local.lng ? `${local.lat}, ${local.lng}` : '';
+    return '';
+}
+
+/** Para borrar el dato cuando se borra la respuesta de una pregunta de texto */
+export const CAMPOS_TEXTO = [...TEXTO_SIMPLE, 'whatsapp', 'instagram', 'tiktok'];
