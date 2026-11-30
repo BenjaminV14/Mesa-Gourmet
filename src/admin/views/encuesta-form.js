@@ -152,6 +152,7 @@ function coincide(local, p, respuesta) {
  * Lleva los datos de la ficha (lo que se anotó en "Locales") a las respuestas de la encuesta.
  * - Con "antes" (la ficha antes de guardar): solo se tocan las preguntas cuyo dato cambió.
  * - Sin "antes": se completan las preguntas vacías (un local recién creado o que nunca se encuestó).
+ *   Las respuestas que ya existen no se tocan.
  * Devuelve cuántas respuestas cambiaron.
  */
 export function sincronizarEncuestaDesdeLocal(local, antes = null) {
@@ -170,12 +171,9 @@ export function sincronizarEncuestaDesdeLocal(local, antes = null) {
         } else if (!actual && nuevo) {
             r[p.id] = nuevo;
             cambios++;
-        } else if (actual && p.uso !== 'nombre' && !coincide(local, p, actual)) {
-            // La respuesta dice otra cosa que la ficha (se corrigió en "Locales"): manda la ficha
-            const valor = nuevo || (/^(car|det):/.test(p.uso) ? 'No' : '');
-            if (valor) r[p.id] = valor; else delete r[p.id];
-            cambios++;
         }
+        // Si la respuesta y la ficha dicen cosas distintas, no se decide solo: la pregunta lo muestra
+        // con dos botones ("Usar la respuesta" / "Usar lo de la ficha")
     }
     if (cambios) local.encuesta.actualizada = new Date().toISOString();
     return cambios;
@@ -228,7 +226,27 @@ function preguntaHtml(local, p) {
 function enApp(local, p) {
     if (p.uso === 'interno' || p.uso === 'ignorar') return '';
     const v = valorEnApp(local, p.uso);
-    return `<p class="adm-q-app" data-qapp="${esc(p.id)}">📱 En la app hoy: ${v ? `<b>${esc(v)}</b>` : '<i>sin dato</i>'}</p>`;
+    const resp = String(respuestaDe(local, p)).trim();
+    // La respuesta y la ficha (Locales) no dicen lo mismo: se elige cuál vale
+    const distinto = resp && p.uso !== 'nombre' && !coincide(local, p, resp);
+    return `<div class="adm-q-app ${distinto ? 'is-conflict' : ''}" data-qapp="${esc(p.id)}">
+        <p>📱 En la app hoy: ${v ? `<b>${esc(v)}</b>` : '<i>sin dato</i>'}</p>
+        ${distinto ? `<p class="adm-q-conflict">⚠️ La respuesta no coincide con la ficha del local.
+            <button type="button" class="adm-link" data-action="adm-ans-usar-resp" data-q="${esc(p.id)}">Usar la respuesta</button>
+            · <button type="button" class="adm-link" data-action="adm-ans-usar-app" data-q="${esc(p.id)}">Usar lo de la ficha</button></p>` : ''}
+    </div>`;
+}
+
+/** Repinta una pregunta (su campo y lo que muestra la app) después de cambiarla con un botón */
+function refrescarPregunta(local, p) {
+    const valor = String(respuestaDe(local, p));
+    const campo = document.getElementById(`ans-${p.id}`);
+    if (campo) campo.value = valor;
+    document.querySelector(`[data-qbox="${CSS.escape(p.id)}"]`)?.classList.toggle('is-done', !!valor.trim());
+    document.querySelectorAll('[data-qapp]').forEach(el => {
+        const q = banco().find(x => x.id === el.dataset.qapp);
+        if (q) el.outerHTML = enApp(local, q);
+    });
 }
 
 function renderLocalForm(local) {
@@ -369,6 +387,26 @@ registerActions({
         rerender();
     },
     'adm-ans-pending': el => { soloPendientes = el.checked; rerender(); },
+    'adm-ans-usar-resp': el => {
+        const local = getLocal(localId);
+        const p = pregunta(el.dataset.q);
+        if (!local || !p) return;
+        const avisos = aplicarRespuesta(local, p);
+        refrescarPregunta(local, p);
+        toast(avisos.length ? avisos[0] : 'La ficha del local se actualizó con la respuesta', avisos.length ? 'error' : undefined);
+    },
+    'adm-ans-usar-app': el => {
+        const local = getLocal(localId);
+        const p = pregunta(el.dataset.q);
+        if (!local || !p) return;
+        const r = respuestas(local);
+        const valor = respuestaDesdeLocal(local, p.uso) || (/^(car|det):/.test(p.uso) ? 'No' : '');
+        if (valor) r[p.id] = valor; else delete r[p.id];
+        local.encuesta.actualizada = new Date().toISOString();
+        persist();
+        refrescarPregunta(local, p);
+        toast('La respuesta se cambió por lo que dice la ficha');
+    },
     'adm-ans-new': () => {
         creando = true;
         rerender();

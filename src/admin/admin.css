@@ -406,3 +406,9 @@ button, input, select, textarea { font: inherit; color: inherit; }
 .adm-menu-table td small.adm-muted-cell { display: block; margin-top: 3px; font-size: 0.75rem; }
 .captcha-box:empty { display: none; }
 .captcha-box { margin: 4px 0; }
+
+/* Encuesta: la respuesta no coincide con la ficha del local */
+.adm-q-app p { margin: 0; }
+.adm-q-app.is-conflict { margin-top: 8px; padding: 8px 10px; border-radius: 8px; background: #fff4e5; border: 1px solid #f3c98b; }
+.adm-q-conflict { margin-top: 4px !important; color: #8a4b00; font-size: .8rem; }
+.adm-q-conflict .adm-link { font-size: .8rem; font-weight: 600; }

@@ -173,7 +173,8 @@ export function parseSchedule(value) {
     const text = String(value ?? '').trim();
     const dias = {};
     if (!text) return { dias, entendido: false };
-    const segments = text.split(/[;\n|]|,(?!\d)/).map(s => s.trim()).filter(Boolean);
+    // Separadores: punto y coma, salto de línea, barra, coma y el punto medio "·" (el formato de "En la app hoy")
+    const segments = text.split(/[;\n|·•]|,(?!\d)/).map(s => s.trim()).filter(Boolean);
     let entendido = false;
     for (const seg of segments) {
         const which = daysIn(seg) || [0, 1, 2, 3, 4, 5, 6];
