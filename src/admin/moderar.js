@@ -10,7 +10,10 @@ export function motivoRevision(r) {
     const comentario = db.moderation.find(m => m.tipo === 'comentario' && String(m.reviewId) === String(r.id));
     if (comentario) return { categoria: 'Comentario', texto: comentario.motivo || 'Comentario marcado por la IA' };
     if (r.motivoRevision === 'Fotos sin fecha') return { categoria: 'Fotos sin fecha', texto: 'Las fotos no traen la fecha en que se tomaron: no se puede comprobar la visita' };
-    return { categoria: 'Foto dudosa', texto: r.motivoRevision || 'Foto dudosa' };
+    const foto = db.moderation.find(m => m.tipo === 'foto' && String(m.reviewId) === String(r.id));
+    if (r.motivoRevision || foto) return { categoria: 'Foto dudosa', texto: r.motivoRevision || foto.motivo || 'Foto dudosa' };
+    // Toda reseña entra pendiente: si la IA no está activa (o aún no termina), la decides tú
+    return { categoria: 'Sin revisar', texto: 'La IA aún no la revisa (o no está activada): revisa las fotos y decide' };
 }
 
 /** Lista de casos pendientes: { tipo, id, detalle, descripcion } */

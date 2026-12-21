@@ -88,6 +88,7 @@ registerActions({
             state.userLocation = { lat: pos.coords.latitude, lng: pos.coords.longitude };
             state.hasRealLocation = true;
             renderInicio();
+            import('./en-el-local.js').then(m => m.iniciarCercania());
         }, () => showToast('No pudimos acceder a tu ubicación. Revisa los permisos del navegador.'));
     },
     'random-local': () => {

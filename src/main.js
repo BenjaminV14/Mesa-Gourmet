@@ -18,6 +18,7 @@ import { remoto, supabase, mensajeError } from './services/supabase.js';
 import { cargarTodo, cargarUsuario, configurarAvisos, escucharCambios } from './data/remoto.js';
 import { showToast } from './ui/feedback.js';
 import { setRefrescarVistas } from './features/seguridad-usuarios.js';
+import { iniciarCercania, revisarCercania, mostrarLocalDelDia } from './features/en-el-local.js';
 import { renderPerfil } from './features/perfil.js';
 
 // La ubicación NO se pide al abrir la app (las tiendas piden hacerlo cuando la persona la necesita):
@@ -36,6 +37,9 @@ async function requestLocation() {
         state.userLocation = { lat: pos.coords.latitude, lng: pos.coords.longitude };
         state.hasRealLocation = true;
         if (state.currentView === 'inicio') renderResults();
+        // Con la ubicación ya permitida: pregunta por visitas a "Quiero ir" e invita a pasar a locales cercanos
+        iniciarCercania();
+        setTimeout(() => revisarCercania(), 3000);
     }, () => { /* sin permiso: se usa el centro de Talca */ }, { maximumAge: 300000, timeout: 10000 });
 }
 
@@ -84,6 +88,8 @@ function enterApp({ withSplash = true } = {}) {
         switchTab('inicio');
         requestLocation();
         setTimeout(showWelcomeIfNeeded, 600);
+        // Cada 2 días, al abrir la app, un local al azar (después de la bienvenida, si la hay)
+        setTimeout(() => mostrarLocalDelDia(), 6000);
     };
     const splashVisible = !splashEl.classList.contains('hidden');
     if (!withSplash && !splashVisible) return show();
@@ -174,3 +180,8 @@ async function iniciarEnLinea() {
         refreshLocalDetail();
     });
 }
+
+// Al volver a la app (estaba en segundo plano) se revisa de nuevo si estás cerca de algún local
+document.addEventListener('visibilitychange', () => {
+    if (document.visibilityState === 'visible' && state.hasRealLocation) setTimeout(() => revisarCercania(), 1500);
+});

@@ -170,29 +170,78 @@ export function focusLocalOnMap(localId) {
 
 // =================== CARTELERA ===================
 
-function renderEventsPane() {
-    const pane = document.getElementById('eventsPane');
+// Se muestran 5 eventos al azar y 5 promociones de hoy, cada una de un local distinto, también al azar.
+// "Ver más" despliega todos. El azar se elige al abrir la cartelera (no cambia al tocar "Ver más").
+const VISTA_CARTELERA = 5;
+let verTodo = { eventos: false, promos: false };
+let elegidos = { eventos: [], promos: [] };
+
+const barajar = lista => {
+    const a = [...lista];
+    for (let i = a.length - 1; i > 0; i--) {
+        const j = Math.floor(Math.random() * (i + 1));
+        [a[i], a[j]] = [a[j], a[i]];
+    }
+    return a;
+};
+
+function datosCartelera() {
     const ahora = Date.now();
     const hoy = new Date().getDay();
-    const eventos = db.locales.flatMap(local => (local.eventos || []).map(e => ({ ...e, local })))
+    const eventos = db.locales.flatMap(local => (local.eventos || []).map(e => ({ ...e, local, clave: `${local.id}:${e.id || e.titulo}:${e.inicio}` })))
         .filter(e => new Date(e.inicio).getTime() > ahora - 3 * 3600000)
         .sort((a, b) => new Date(a.inicio) - new Date(b.inicio));
-    const promosHoy = db.locales.flatMap(local => (local.promociones || []).filter(p => (p.dias || []).includes(hoy) && promoVigente(p)).map(p => ({ ...p, local })));
+    const promos = db.locales.flatMap(local => (local.promociones || []).filter(p => (p.dias || []).includes(hoy) && promoVigente(p))
+        .map((p, i) => ({ ...p, local, clave: `${local.id}:${i}:${p.descripcion}` })));
+    return { eventos, promos };
+}
+
+/** Sortea qué se ve: 5 eventos cualquiera y 5 promociones de locales distintos */
+function sortearCartelera() {
+    const { eventos, promos } = datosCartelera();
+    elegidos.eventos = barajar(eventos).slice(0, VISTA_CARTELERA).map(e => e.clave);
+    const unaPorLocal = [];
+    const vistos = new Set();
+    for (const p of barajar(promos)) {
+        if (vistos.has(p.local.id)) continue;
+        vistos.add(p.local.id);
+        unaPorLocal.push(p.clave);
+    }
+    elegidos.promos = unaPorLocal.slice(0, VISTA_CARTELERA);
+    verTodo = { eventos: false, promos: false };
+}
+
+const tarjetaEvento = e => `
+    <button class="event-card-v2 is-clickable" data-action="open-local" data-id="${e.local.id}" data-tab="eventos">
+        <span class="event-date">${esc(formatFechaEvento(e.inicio))}</span>
+        <h4>${esc(e.titulo)}</h4>
+        <p>${esc(e.local.nombre)}${e.descripcion ? ` · ${esc(e.descripcion)}` : ''}</p>
+    </button>`;
+const tarjetaPromo = p => `
+    <button class="promo-card is-clickable" data-action="open-local" data-id="${p.local.id}" data-tab="eventos">
+        <span class="promo-icon">${esc(p.icono || '🏷️')}</span>
+        <div><h4>${esc(p.descripcion)}</h4><p>${esc(p.local.nombre)} · ${esc(horarioPromo(p))}</p></div>
+    </button>`;
+const botonVerMas = (cual, total, visibles, texto) => total > visibles
+    ? `<button class="chip-btn ver-mas-btn" data-action="cartelera-ver-mas" data-cual="${cual}">${texto} (${total - visibles})</button>`
+    : '';
+
+function renderEventsPane() {
+    const pane = document.getElementById('eventsPane');
+    const { eventos, promos } = datosCartelera();
+    // Los eventos elegidos se muestran por fecha; las promos, en el orden del sorteo
+    const evVista = verTodo.eventos ? eventos : eventos.filter(e => elegidos.eventos.includes(e.clave));
+    const prVista = verTodo.promos
+        ? promos
+        : elegidos.promos.map(c => promos.find(p => p.clave === c)).filter(Boolean);
 
     pane.innerHTML = `
         <h3 class="subsection-title">Próximos eventos</h3>
-        ${eventos.length ? eventos.map(e => `
-            <button class="event-card-v2 is-clickable" data-action="open-local" data-id="${e.local.id}" data-tab="eventos">
-                <span class="event-date">${esc(formatFechaEvento(e.inicio))}</span>
-                <h4>${esc(e.titulo)}</h4>
-                <p>${esc(e.local.nombre)}${e.descripcion ? ` · ${esc(e.descripcion)}` : ''}</p>
-            </button>`).join('') : emptyState('📅', 'No hay eventos próximos.')}
+        ${eventos.length ? evVista.map(tarjetaEvento).join('') : emptyState('📅', 'No hay eventos próximos.')}
+        ${verTodo.eventos ? '' : botonVerMas('eventos', eventos.length, evVista.length, 'Ver más eventos')}
         <h3 class="subsection-title">Promociones de hoy</h3>
-        ${promosHoy.length ? promosHoy.map(p => `
-            <button class="promo-card is-clickable" data-action="open-local" data-id="${p.local.id}" data-tab="eventos">
-                <span class="promo-icon">${esc(p.icono || '🏷️')}</span>
-                <div><h4>${esc(p.descripcion)}</h4><p>${esc(p.local.nombre)} · ${esc(horarioPromo(p))}</p></div>
-            </button>`).join('') : emptyState('🏷️', 'Hoy no hay promociones.')}
+        ${promos.length ? prVista.map(tarjetaPromo).join('') : emptyState('🏷️', 'Hoy no hay promociones.')}
+        ${verTodo.promos ? '' : botonVerMas('promos', promos.length, prVista.length, 'Ver más promociones')}
     `;
 }
 
@@ -204,7 +253,7 @@ function setPane(pane) {
     document.querySelectorAll('.map-switch-btn').forEach(b => b.classList.toggle('active', b.dataset.pane === pane));
     document.getElementById('mapPane').hidden = pane !== 'map';
     document.getElementById('eventsPane').hidden = pane !== 'events';
-    if (pane === 'events') renderEventsPane();
+    if (pane === 'events') { sortearCartelera(); renderEventsPane(); }
     else setTimeout(() => map && map.invalidateSize(), 50);
 }
 
@@ -217,6 +266,10 @@ registerActions({
         drawMarkers(true);
     },
     'map-preview-close': () => hidePreview(),
+    'cartelera-ver-mas': el => {
+        verTodo[el.dataset.cual] = true;
+        renderEventsPane();
+    },
     'map-talca': () => map && map.setView([TALCA_CENTER.lat, TALCA_CENTER.lng], 14),
     'map-locate': () => {
         if (!navigator.geolocation) return showToast('Tu dispositivo no permite obtener la ubicación.');
@@ -225,6 +278,7 @@ registerActions({
             state.hasRealLocation = true;
             drawUserMarker();
             map && map.setView([state.userLocation.lat, state.userLocation.lng], 15);
+            import('./en-el-local.js').then(m => m.iniciarCercania());
         }, () => showToast('No pudimos acceder a tu ubicación. Revisa los permisos del navegador.'));
     }
 });

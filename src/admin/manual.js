@@ -18,7 +18,7 @@ export const CASOS = {
 export const REGLAS_FIJAS = [
     { titulo: 'Clientes VIP', texto: 'Quien tiene 5 visitas o más a un local en el mes queda como VIP de ese local al cerrar el mes (el último día a las 23:59), y lo es durante todo el mes siguiente. Cada local ve su lista de clientes frecuentes al cierre.' },
     { titulo: 'Cierre del mes', texto: 'El último día de cada mes a las 23:59 se guardan solos el Top 50, el Top 10 de cada categoría y los clientes de cada local.' },
-    { titulo: 'Fotos de reseñas', texto: 'Las reseñas se publican al instante. La IA revisa cada foto y el comentario en segundo plano y solo te avisa aquí cuando algo no corresponde (foto de otro plato, insultos, datos personales, publicidad).' },
+    { titulo: 'Fotos de reseñas', texto: 'Toda reseña entra en revisión. La IA revisa cada foto y el comentario y publica sola las que son claramente correctas; las dudosas quedan en Moderación. Lo que decides ahí se le muestra a la IA en las revisiones siguientes, así aprende tu criterio. Mientras la IA no esté activada (falta la clave ANTHROPIC_API_KEY), todas las apruebas tú.' },
     { titulo: 'Visita comprobada', texto: `Cada reseña necesita al menos una foto tomada en los últimos 3 días; si la foto trae ubicación, debe ser a menos de 400 m del local. Si ninguna foto trae la fecha (capturas o fotos reenviadas), la reseña queda en revisión.` },
     { titulo: 'Promociones y eventos', texto: 'Una promoción con fecha de término desaparece sola al día siguiente; un evento deja de mostrarse 4 horas después de empezar.' },
     { titulo: 'Destacados', texto: 'Al vencer el plan, el local deja de salir primero y pierde la estrella sin que tengas que hacer nada.' }

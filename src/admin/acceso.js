@@ -77,7 +77,7 @@ async function verificar(session) {
     nota.hidden = false;
     nota.innerHTML = `Conectado como <b>${esc(usuario.email)}</b>. Los cambios se guardan en línea y se ven al instante en la app.
         <button type="button" class="adm-link" data-action="adm-logout">Cerrar sesión</button>`;
-    escucharCambios();
+    escucharCambios(null, { catalogo: false });
     alEntrar();
 }
 
