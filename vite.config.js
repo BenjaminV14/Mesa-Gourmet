@@ -33,7 +33,8 @@ function politicaSeguridad(env) {
     };
 }
 
-// Tres páginas: la app (index.html), el panel de administración (admin.html) y los textos legales (legal.html)
+// Páginas: la app (index.html), el panel (admin.html), los textos legales (legal.html) y las que piden las tiendas
+// (soporte.html y eliminar-cuenta.html)
 export default defineConfig(({ mode }) => ({
     // Rutas relativas: la app funciona en la raíz de un dominio (Netlify) y en una subcarpeta (GitHub Pages)
     base: './',
@@ -43,7 +44,9 @@ export default defineConfig(({ mode }) => ({
             input: {
                 app: resolve(__dirname, 'index.html'),
                 admin: resolve(__dirname, 'admin.html'),
-                legal: resolve(__dirname, 'legal.html')
+                legal: resolve(__dirname, 'legal.html'),
+                soporte: resolve(__dirname, 'soporte.html'),
+                'eliminar-cuenta': resolve(__dirname, 'eliminar-cuenta.html')
             }
         }
     }

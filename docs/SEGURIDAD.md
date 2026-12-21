@@ -69,3 +69,22 @@ Cada riesgo con su protección y el estado actual. **Demo** = funciona hoy en el
   registros por local por minuto (`limitar_metricas` en `actualizacion-7-seguridad.sql`).
 - **Captcha** (Cloudflare Turnstile) al crear cuenta, ingresar y recuperar la contraseña, en la app y el panel.
 - **Política de seguridad del navegador (CSP)** en la versión publicada: solo corre el código de la app.
+
+## Protecciones agregadas en diciembre de 2026 (requisitos de Google Play y App Store)
+
+- **Reportar y bloquear**: en cada reseña, video y perfil hay un botón "⋯" para reportar (con motivo) o bloquear
+  a quien lo publicó. El bloqueo oculta sus reseñas, fotos y videos solo a quien bloquea, le quita el "seguir" en ambos
+  sentidos y le impide volver a seguir (`actualizacion-8-tiendas.sql`, probado en `supabase/tests/03-...`).
+  La persona bloqueada no ve los bloqueos de otros. Las notas de los locales no cambian.
+- **Moderación de reportes**: los videos y perfiles reportados aparecen en Moderación del panel; un perfil se puede
+  suspender (no puede publicar, dar "me gusta" ni seguir). Compromiso público: revisar los reportes dentro de 24 horas.
+- **Borrar lo propio**: cada persona puede eliminar sus reseñas (con sus fotos) y sus videos.
+- **Eliminar la cuenta borra los archivos**: antes las fotos quedaban en el almacenamiento porque nadie podía listar su
+  carpeta; ahora cada persona puede ver solo la suya (`ver mis fotos` / `ver mis videos`).
+- **Errores sin detalles técnicos** para los usuarios (el panel sí los muestra).
+- **La app y el panel no se abren dentro de otro sitio** (`src/utils/sin-marcos.js`), porque GitHub Pages no permite la cabecera.
+- **Ubicación solo cuando hace falta**: ya no se pide al abrir la app; se usa si la persona ya dio permiso y no la
+  desactivó en Privacidad, o cuando toca "Cerca de ti" o el mapa.
+- **Dependabot** avisa cada semana si una librería tiene fallas conocidas. Queda una falla leve en `@supabase/auth-js`
+  que afecta solo a funciones de administrador del servidor, que la app no usa.
+- Páginas públicas para las tiendas: `soporte.html` y `eliminar-cuenta.html`.

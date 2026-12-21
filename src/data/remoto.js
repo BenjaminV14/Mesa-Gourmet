@@ -19,6 +19,8 @@ let foto = null;        // última versión sincronizada de los datos (para sabe
 let fotoUsuario = null; // ídem para lo propio de la persona
 let esAdmin = false;
 let cola = Promise.resolve();
+let erroresGuardado = 0;   // cuántos guardados fallaron (para saber si el último se completó)
+let ultimoError = null;
 
 /** Mensaje para errores al guardar (la app y el panel muestran sus propios avisos) */
 export function configurarAvisos(fn) { avisar = fn; }
@@ -139,7 +141,8 @@ export async function cargarTodo({ admin = false } = {}) {
             opcional(supabase.from('envios_top50').select('*').order('enviado_at', { ascending: false }))
         ]);
         [reportes, moderacion, encuestas, preguntas] = await Promise.all([
-            lista(supabase.from('reportes').select('*, autor:perfiles!reportes_usuario_id_fkey(id, nombre)').order('creado_at', { ascending: false })),
+            lista(supabase.from('reportes').select('*, autor:perfiles!reportes_usuario_id_fkey(id, nombre), reportado:perfiles!reportes_reportado_id_fkey(id, nombre, username)').order('creado_at', { ascending: false }))
+                .catch(() => lista(supabase.from('reportes').select('*, autor:perfiles!reportes_usuario_id_fkey(id, nombre)').order('creado_at', { ascending: false }))),
             lista(supabase.from('moderacion').select('*').eq('resuelto', false)),
             lista(supabase.from('encuestas_locales').select('*')),
             lista(supabase.from('encuesta_preguntas').select('*').order('orden'))
@@ -171,7 +174,9 @@ export async function cargarTodo({ admin = false } = {}) {
         db.enviosTop50 = envios.map(e => ({ mes: e.mes, localId: e.local_id, email: e.email, personas: e.personas, estado: e.estado, detalle: e.detalle, fecha: e.enviado_at }));
     }
     db.reports = reportes.map(r => ({
-        id: r.id, tipo: r.tipo, localId: r.local_id, reviewId: r.resena_id, detalle: r.detalle || '', estado: r.estado,
+        id: r.id, tipo: r.tipo, localId: r.local_id, reviewId: r.resena_id, videoId: r.video_id || null, reportadoId: r.reportado_id || null,
+        reportado: r.reportado ? { id: r.reportado.id, nombre: r.reportado.nombre, username: r.reportado.username } : null,
+        detalle: r.detalle || '', estado: r.estado,
         fecha: r.creado_at, usuario: { id: r.usuario_id, nombre: r.autor?.nombre || 'Usuario' }
     }));
     // Moderación: lo que marcó la IA + fotos de reseñas publicadas que aún nadie verificó
@@ -192,7 +197,7 @@ export async function cargarTodo({ admin = false } = {}) {
 /** Carga la cuenta de la persona (perfil, favoritos, seguidos, guardados) y la deja en state.user */
 export async function cargarUsuario(session) {
     const uid = session.user.id;
-    const [perfiles, favoritos, quiero, siguiendo, guardados, miTop50] = await Promise.all([
+    const [perfiles, favoritos, quiero, siguiendo, guardados, miTop50, bloqueos] = await Promise.all([
         // El perfil completo (apellido, preferencias, consentimientos) solo lo puede leer su dueño, con mi_perfil()
         lista(supabase.rpc('mi_perfil')).catch(() => lista(supabase.from('perfiles').select('*').eq('id', uid))),
         lista(supabase.from('favoritos').select('local_id').eq('usuario_id', uid)),
@@ -200,7 +205,9 @@ export async function cargarUsuario(session) {
         lista(supabase.from('seguidores').select('seguido_id').eq('seguidor_id', uid)),
         lista(supabase.from('guardados').select('tipo, item_id').eq('usuario_id', uid)),
         // Mis puestos en el Top 50 de clientes de meses cerrados (la base solo me muestra los míos)
-        lista(supabase.from('top50_mes').select('mes, local_id, puesto, resenas').eq('usuario_id', uid)).catch(() => [])
+        lista(supabase.from('top50_mes').select('mes, local_id, puesto, resenas').eq('usuario_id', uid)).catch(() => []),
+        // Usuarios que bloqueé (actualizacion-8-tiendas.sql; si aún no se ejecuta, la lista queda vacía)
+        lista(supabase.from('bloqueos').select('bloqueado_id, perfil:perfiles!bloqueos_bloqueado_id_fkey(nombre, username)').eq('usuario_id', uid)).catch(() => [])
     ]);
     const p = perfiles[0] || {};
     const meta = session.user.user_metadata || {};
@@ -223,6 +230,8 @@ export async function cargarUsuario(session) {
         favoritos: favoritos.map(f => f.local_id),
         quieroIr: quiero.map(f => f.local_id),
         siguiendo: siguiendo.map(s => s.seguido_id),
+        bloqueados: bloqueos.map(b => b.bloqueado_id),
+        bloqueadosInfo: Object.fromEntries(bloqueos.map(b => [b.bloqueado_id, { nombre: b.perfil?.nombre || 'Usuario', username: b.perfil?.username || '' }])),
         guardados: {
             resenas: guardados.filter(g => g.tipo === 'resena').map(g => g.item_id),
             videos: guardados.filter(g => g.tipo === 'video').map(g => g.item_id)
@@ -240,6 +249,7 @@ function fotoDeUsuario(u) {
         favoritos: new Set(u.favoritos),
         quieroIr: new Set(u.quieroIr),
         siguiendo: new Set(u.siguiendo),
+        bloqueados: new Set(u.bloqueados || []),
         guardados: new Set([...u.guardados.resenas.map(id => `resena:${id}`), ...u.guardados.videos.map(id => `video:${id}`)])
     };
 }
@@ -293,6 +303,10 @@ async function sincronizarUsuario(u) {
     const seguirValidos = seguir.filter(id => ES_UUID.test(id) && id !== uid);
     if (seguirValidos.length) { const { error } = await supabase.from('seguidores').insert(seguirValidos.map(id => ({ seguidor_id: uid, seguido_id: id }))); if (error) throw error; }
     for (const id of dejar) await supabase.from('seguidores').delete().eq('seguidor_id', uid).eq('seguido_id', id);
+    const [bloquear, desbloquear] = cambios(fotoUsuario.bloqueados, ahora.bloqueados);
+    const bloquearValidos = bloquear.filter(id => ES_UUID.test(id) && id !== uid);
+    if (bloquearValidos.length) { const { error } = await supabase.from('bloqueos').insert(bloquearValidos.map(id => ({ usuario_id: uid, bloqueado_id: id }))); if (error) throw error; }
+    for (const id of desbloquear) await supabase.from('bloqueos').delete().eq('usuario_id', uid).eq('bloqueado_id', id);
     const [guardar, quitar] = cambios(fotoUsuario.guardados, ahora.guardados);
     const filasGuardar = guardar.map(k => k.split(':')).filter(([, id]) => ES_UUID.test(id)).map(([tipo, item_id]) => ({ usuario_id: uid, tipo, item_id }));
     if (filasGuardar.length) { const { error } = await supabase.from('guardados').insert(filasGuardar); if (error) throw error; }
@@ -451,11 +465,15 @@ async function sincronizarDatos() {
         for (const v of db.videos) if (!foto.videos.has(v.id) && v.usuarioId === uid && ES_UUID.test(v.id)) await subirVideo(v, uid);
         for (const rep of db.reports) {
             if (foto.reportes.has(rep.id) || !ES_UUID.test(rep.id)) continue;
-            const { error } = await supabase.from('reportes').insert({
+            const fila = {
                 id: rep.id, usuario_id: uid, local_id: rep.localId || null,
                 resena_id: ES_UUID.test(String(rep.reviewId || '')) ? rep.reviewId : null,
                 tipo: rep.tipo, detalle: rep.detalle || null, estado: 'abierto'
-            });
+            };
+            // Reportes de videos y perfiles (actualizacion-8-tiendas.sql)
+            if (ES_UUID.test(String(rep.videoId || ''))) fila.video_id = rep.videoId;
+            if (ES_UUID.test(String(rep.reportadoId || ''))) fila.reportado_id = rep.reportadoId;
+            const { error } = await supabase.from('reportes').insert(fila);
             if (error) throw error;
         }
     }
@@ -556,6 +574,8 @@ async function sincronizarDatos() {
 /** Encola un trabajo para que los guardados no se pisen entre sí */
 function encolar(trabajo) {
     cola = cola.then(trabajo).catch(err => {
+        erroresGuardado++;
+        ultimoError = err;
         console.error('Error al guardar en Supabase:', err);
         import('../services/supabase.js').then(m => avisar(m.mensajeError(err)));
         // Se vuelve a la versión del servidor para no quedar con datos que no se guardaron
@@ -567,6 +587,51 @@ function encolar(trabajo) {
 /** Espera a que terminen los guardados pendientes */
 export function esperarGuardado() {
     return cola;
+}
+
+/**
+ * Espera los guardados pendientes y dice si se completaron sin errores.
+ * Sirve para no anunciar "¡Reseña publicada!" antes de que llegue de verdad al servidor.
+ */
+export async function confirmarGuardado() {
+    const antes = erroresGuardado;
+    await cola;
+    return erroresGuardado === antes ? { ok: true } : { ok: false, error: ultimoError };
+}
+
+/** Rutas de archivos propios a partir de su dirección pública (las fotos y videos viven en <uid>/...) */
+function rutaDe(bucket, urlOPath) {
+    if (!urlOPath) return null;
+    const marca = `/object/public/${bucket}/`;
+    const i = urlOPath.indexOf(marca);
+    return i >= 0 ? decodeURIComponent(urlOPath.slice(i + marca.length).split('?')[0]) : (/^(https?:|data:|blob:)/.test(urlOPath) ? null : urlOPath);
+}
+
+/**
+ * Borra una reseña o un video propio (con sus archivos). Si la subida de una reseña falló a medias,
+ * también sirve para limpiar lo que alcanzó a llegar.
+ */
+export function borrarMiContenido(tipo, id) {
+    return encolar(async () => {
+        const uid = state.user?.id;
+        if (!uid || !ES_UUID.test(String(id))) return;
+        if (tipo === 'resena') {
+            const r = db.reviews.find(x => x.id === id);
+            const rutas = (r?.fotos || []).map(f => f.path || rutaDe(FOTOS, f.url)).filter(p => p && p.startsWith(`${uid}/`));
+            if (rutas.length) await supabase.storage.from(FOTOS).remove(rutas).catch(() => {});
+            const { error } = await supabase.from('resenas').delete().eq('id', id).eq('usuario_id', uid);
+            if (error) throw error;
+            db.reviews = db.reviews.filter(x => x.id !== id);
+        } else {
+            const v = db.videos.find(x => x.id === id);
+            const rutas = [rutaDe(VIDEOS, v?.archivoUrl), rutaDe(VIDEOS, v?.portada)].filter(p => p && p.startsWith(`${uid}/`));
+            if (rutas.length) await supabase.storage.from(VIDEOS).remove(rutas).catch(() => {});
+            const { error } = await supabase.from('videos').delete().eq('id', id).eq('usuario_id', uid);
+            if (error) throw error;
+            db.videos = db.videos.filter(x => x.id !== id);
+        }
+        foto = tomarFoto();
+    });
 }
 
 let tiempoReal = null;

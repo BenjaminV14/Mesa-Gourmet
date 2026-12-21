@@ -61,6 +61,10 @@ lo borras o eliminas tu cuenta, salvo publicaciones que ya hayamos compartido en
 equipo. <b>Nunca bloqueamos una cuenta solo por una decisión automática</b>, y puedes pedir que una persona revise cualquier decisión
 escribiéndonos. También revisamos los reportes de otros usuarios. Podemos ocultar o eliminar contenido que no cumpla estas reglas y,
 si los incumplimientos son graves o repetidos, suspender la cuenta. Te diremos el motivo.</p>
+<p><b>No toleramos contenido ofensivo ni usuarios abusivos.</b> En cada reseña, video y perfil puedes tocar <b>"⋯"</b> para
+<b>reportarlo</b> o para <b>bloquear</b> a esa persona: dejarás de ver lo que publica y no podrá seguirte (no le avisamos).
+Revisamos los reportes dentro de 24 horas y eliminamos el contenido que no cumpla estas reglas. También puedes borrar
+cualquier reseña o video tuyo desde el mismo botón.</p>
 
 <h3>6. Notas, rankings y destacados</h3>
 <ul>

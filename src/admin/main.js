@@ -1,4 +1,5 @@
 // Panel de administración de Mesa Gourmet
+import '../utils/sin-marcos.js';
 import './admin.css';
 import { db, persist } from '../data/store.js';
 import { cerrarMesPendiente } from '../data/metrics.js';
@@ -6,6 +7,9 @@ import { registerActions } from '../ui/actions.js';
 import { renderResumen, setResumenRerender } from './views/resumen.js';
 import { aplicarReglasAutomaticas, casosPendientes } from './moderar.js';
 import { toast } from './ui.js';
+
+// Reportes de contenido de usuarios (van a Moderación, no a Reportes de locales)
+const CONTENIDO = ['resena', 'video', 'usuario'];
 import { renderLocales, setLocalesRerender, editLocal } from './views/locales.js';
 import { renderCartas, setCartasRerender, selectCartaLocal } from './views/cartas.js';
 import { renderPatrocinios, setPatrociniosRerender } from './views/patrocinios.js';
@@ -29,8 +33,8 @@ const VIEWS = {
     encuesta: { label: 'Encuesta a locales', icon: '📝', render: renderEncuesta },
     patrocinios: { label: 'Destacados', icon: '★', render: renderPatrocinios },
     eventos: { label: 'Eventos y promos', icon: '📅', render: renderEventos },
-    moderacion: { label: 'Moderación', icon: '🛡️', render: renderModeracion, badge: () => casosPendientes().length },
-    reportes: { label: 'Reportes', icon: '⚠️', render: renderReportes, badge: () => db.reports.filter(r => r.tipo !== 'resena' && r.estado === 'abierto').length },
+    moderacion: { label: 'Moderación', icon: '🛡️', render: renderModeracion, badge: () => casosPendientes().length + db.reports.filter(r => r.tipo === 'usuario' && r.estado === 'abierto').length },
+    reportes: { label: 'Reportes', icon: '⚠️', render: renderReportes, badge: () => db.reports.filter(r => !CONTENIDO.includes(r.tipo) && r.estado === 'abierto').length },
     metricas: { label: 'Top y clientes', icon: '🏆', render: renderMetricas, badge: () => nuevosVip().length },
     crecimiento: { label: 'Reportes para locales', icon: '📈', render: renderCrecimiento },
     usuarios: { label: 'Usuarios y datos', icon: '👥', render: renderUsuarios }

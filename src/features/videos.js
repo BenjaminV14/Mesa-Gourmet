@@ -1,7 +1,7 @@
 // Videos de la comunidad evaluando locales.
 // Se puede subir un video propio (se revisa antes de publicarse) o pegar un link de TikTok/Instagram.
 import { state } from '../state.js';
-import { db, persist, getLocal, approvedVideos, saveSession } from '../data/store.js';
+import { db, persist, getLocal, approvedVideos, saveSession, sinBloqueados } from '../data/store.js';
 import { registerActions } from '../ui/actions.js';
 import { openSheet, closeSheet, showToast } from '../ui/feedback.js';
 import { localPicker, mountPicker } from '../ui/local-picker.js';
@@ -9,6 +9,7 @@ import { esc, safeUrl } from '../utils/html.js';
 import { timeAgo } from '../utils/time.js';
 import { requireAccount } from './auth.js';
 import { likeButton, toggleLike, userLiked } from './review-card.js';
+import { botonOpciones } from './seguridad-usuarios.js';
 import { saveVideoBlob, getVideoUrl, inspectVideo, MAX_VIDEO_MB, MAX_VIDEO_SEGUNDOS } from '../services/media.js';
 import { moderateVideoFrames } from '../services/ai.js';
 import { nuevoId } from '../utils/id.js';
@@ -70,6 +71,7 @@ function videoSlide(video) {
             <div class="video-side">
                 ${likeButton(video, 'like-video')}
                 <button class="video-side-btn ${state.user?.guardados?.videos?.includes(video.id) ? 'is-on' : ''}" data-action="save-video" data-id="${esc(video.id)}" aria-label="Guardar video">📌</button>
+                ${botonOpciones({ tipo: 'video', id: video.id, autorId: video.usuarioId, autorNombre: video.autor || 'este usuario' }, 'video-side-btn')}
                 ${video.url ? `<a class="video-side-btn" href="${esc(safeUrl(video.url))}" target="_blank" rel="noopener" aria-label="Abrir en la app original">↗</a>` : ''}
             </div>
         </div>
@@ -102,7 +104,7 @@ function unloadSlide(slide) {
 }
 
 export function renderVideoFeed(container, startId = null) {
-    const videos = approvedVideos().sort((a, b) => new Date(b.fecha) - new Date(a.fecha));
+    const videos = sinBloqueados(approvedVideos()).sort((a, b) => new Date(b.fecha) - new Date(a.fecha));
     container.innerHTML = `
         <div class="video-feed-head">
             <p>Videos de la comunidad evaluando locales de Talca</p>

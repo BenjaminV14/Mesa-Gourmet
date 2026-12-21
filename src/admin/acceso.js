@@ -1,6 +1,8 @@
 // Acceso al panel en la versión en línea: hay que iniciar sesión con una cuenta de administrador.
 // Las reglas de Supabase igual impiden que alguien sin rol "admin" cambie datos, aunque abra esta página.
-import { supabase, mensajeError, urlDeRetorno, googleActivo } from '../services/supabase.js';
+import { supabase, mensajeError, urlDeRetorno, googleActivo, mostrarDetalleDeErrores } from '../services/supabase.js';
+
+mostrarDetalleDeErrores();
 import { cargarTodo, cargarUsuario, configurarAvisos, escucharCambios } from '../data/remoto.js';
 import { state } from '../state.js';
 import { registerActions } from '../ui/actions.js';

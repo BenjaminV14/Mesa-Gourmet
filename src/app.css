@@ -767,3 +767,18 @@ button.profile-avatar-large img { border-radius: 50%; }
 /* Verificación anti-robots: solo ocupa espacio si Cloudflare pide un desafío */
 .captcha-box:empty { display: none; }
 .captcha-box { margin: 4px 0; min-height: 0; }
+
+/* Reportar, bloquear y borrar lo propio (seguridad-usuarios.js) */
+.more-btn { background: none; border: none; color: var(--text-secondary); font-size: 1.3rem; line-height: 1; padding: 4px 8px; cursor: pointer; border-radius: 8px; }
+.more-btn:hover, .report-mini:hover { color: #fff; background: rgba(255, 255, 255, 0.08); }
+.report-mini { font-size: 1.15rem; line-height: 1; padding: 4px 8px; border-radius: 8px; }
+.public-head .public-more { margin-left: auto; align-self: flex-start; }
+.report-form .radio-row { display: flex; gap: 10px; align-items: center; padding: 8px 10px; border: 1px solid var(--line); border-radius: 10px; color: #e2e8f0; font-size: 0.9rem; cursor: pointer; }
+.report-form .radio-row input { accent-color: var(--mesa-red); }
+.blocked-list { list-style: none; padding: 0; margin: 0; display: flex; flex-direction: column; gap: 8px; }
+.blocked-list li { display: flex; justify-content: space-between; align-items: center; gap: 10px; padding: 10px 12px; background: var(--surface-2); border-radius: 12px; }
+.blocked-list small { color: var(--text-secondary); }
+.settings-link { display: block; width: 100%; margin-top: 12px; padding: 12px 14px; text-align: left; background: var(--surface-2); color: #e2e8f0; border: 1px solid var(--line); border-radius: 12px; font-weight: 600; cursor: pointer; }
+.auth-legal { margin: 10px 0 0; font-size: 0.75rem; line-height: 1.4; color: rgba(255, 255, 255, 0.65); text-align: center; }
+.auth-legal .link-btn { font-size: inherit; padding: 0; color: var(--mesa-gold, #E9B44C); text-decoration: underline; background: none; border: none; cursor: pointer; }
+a.settings-row { text-decoration: none; }

@@ -150,6 +150,7 @@ Se ejecutan **una sola vez, en orden**, en **SQL Editor → New query → pegar 
 4. `supabase/actualizacion-5.sql`: encuesta corregida (banco de preguntas nuevo, mismos ids), capacidad y tipo de público quedan privados, características "Barra de tragos", "Delivery propio" y "Delivery por apps", descuentos con tarjetas (promociones de tipo `tarjeta`) y la lista mensual Top 50 solo para locales que la pidieron.
 5. `supabase/actualizacion-6.sql`: etiquetas para niños (Silla de bebé, Juegos para niños, Menú infantil) y se quitan dos preguntas repetidas de la encuesta.
 6. `supabase/actualizacion-7-seguridad.sql`: fotos de reseñas con fecha (no más de 3 días), revisión del comentario por IA y métricas de locales que no se pueden inflar. Se puede ejecutar más de una vez.
+7. `supabase/actualizacion-8-tiendas.sql`: lo que piden Google Play y App Store: bloquear usuarios, reportar videos y perfiles, y permiso para que cada persona vea (y así pueda borrar) sus propios archivos al eliminar una reseña o su cuenta. Se puede ejecutar más de una vez.
 
 Ambas se pueden volver a ejecutar sin romper nada (usan `if not exists` / `create or replace`).
 

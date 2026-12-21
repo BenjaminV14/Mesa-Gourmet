@@ -9,7 +9,9 @@ export const CASOS = {
     'resena-revision': { titulo: 'Reseña en revisión', opciones: { aprobar: 'Publicar la reseña', rechazar: 'Rechazar la reseña' } },
     foto: { titulo: 'Foto que la IA no pudo confirmar', opciones: { ok: 'Dejar la foto', quitar: 'Quitar la foto' } },
     'resena-reportada': { titulo: 'Reseña reportada por un usuario', opciones: { mantener: 'Mantener la reseña', ocultar: 'Ocultar la reseña' } },
-    video: { titulo: 'Video por aprobar', opciones: { publicar: 'Publicar el video', rechazar: 'Rechazar el video' } }
+    video: { titulo: 'Video por aprobar', opciones: { publicar: 'Publicar el video', rechazar: 'Rechazar el video' } },
+    'video-reportado': { titulo: 'Video reportado por un usuario', opciones: { mantener: 'Mantener el video', quitar: 'Quitar el video' } },
+    'perfil-reportado': { titulo: 'Perfil reportado por un usuario', opciones: { mantener: 'No hacer nada', suspender: 'Suspender la cuenta' } }
 };
 
 // Reglas fijas de la app (no dependen de tus decisiones)

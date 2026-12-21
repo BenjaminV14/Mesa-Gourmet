@@ -1,7 +1,7 @@
 // Tarjeta de reseña: todas las fotos en un carrusel (cada una con sus propios "me gusta"), seguir a la persona,
 // guardar la reseña y "Quiero ir". No hay comentarios: la reseña queda como opinión de quien la escribe.
 import { state, isLoggedIn } from '../state.js';
-import { db, persist, getLocal, addReport, saveSession } from '../data/store.js';
+import { db, persist, getLocal, saveSession } from '../data/store.js';
 import { registerActions } from '../ui/actions.js';
 import { showToast } from '../ui/feedback.js';
 import { esc, safeUrl, avatarContent } from '../utils/html.js';
@@ -9,6 +9,7 @@ import { vipsDeLocal } from '../data/metrics.js';
 import { timeAgo } from '../utils/time.js';
 import { requireAccount } from './auth.js';
 import { track } from '../services/analytics.js';
+import { botonOpciones } from './seguridad-usuarios.js';
 
 export function userLiked(item) {
     return isLoggedIn() && (item.likedBy || []).includes(state.user.id);
@@ -88,7 +89,7 @@ export function reviewCard(r, { showLocal = true } = {}) {
             <div class="review-foot-actions">
                 ${local && !propia && !cerrado ? `<button class="mini-action quiero-btn ${isLoggedIn() && state.user.quieroIr.includes(local.id) ? 'is-on' : ''}" data-action="toggle-quiero" data-id="${local.id}">🔖 Quiero ir</button>` : ''}
                 <button class="mini-action ${guardada ? 'is-on' : ''}" data-action="save-review" data-id="${esc(r.id)}" aria-pressed="${guardada}">${guardada ? '📌 Guardada' : '📌 Guardar'}</button>
-                <button class="report-mini" data-action="report-review" data-id="${esc(r.id)}" aria-label="Reportar reseña">⚑</button>
+                ${botonOpciones({ tipo: 'resena', id: r.id, autorId: r.usuario.id, autorNombre: r.usuario.nombre, autorUsername: r.usuario.username || '' }, 'report-mini')}
             </div>
         </div>
     </article>`;
@@ -171,10 +172,5 @@ registerActions({
         saveSession(state.user);
         el.classList.toggle('is-on', idx === -1);
         el.textContent = idx === -1 ? '📌 Guardada' : '📌 Guardar';
-    },
-    'report-review': el => {
-        if (!requireAccount('reportar contenido')) return;
-        addReport({ tipo: 'resena', reviewId: el.dataset.id, usuario: { id: state.user.id, nombre: state.user.nombre } });
-        showToast('Gracias. Un moderador revisará esta reseña.');
     }
 });

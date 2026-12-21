@@ -1,5 +1,5 @@
 // Estado de la interfaz compartido entre pantallas
-import { loadSession } from './data/store.js';
+import { loadSession, setFuenteBloqueados } from './data/store.js';
 
 // Centro de Talca: se usa mientras el usuario no comparte su ubicación
 export const TALCA_CENTER = { lat: -35.4264, lng: -71.6554 };
@@ -12,6 +12,8 @@ export function normalizeUser(u) {
         favoritos: [],
         quieroIr: [],
         siguiendo: [],
+        bloqueados: [],          // ids de usuarios bloqueados (no se ven sus reseñas ni videos)
+        bloqueadosInfo: {},      // id -> { nombre, username } para la lista de Privacidad
         guardados: { resenas: [], videos: [] },
         preferencias: { notificaciones: true, mostrarEnRanking: true, perfilPublico: true },
         ...u,
@@ -41,6 +43,8 @@ export const state = {
     currentLocalId: null,
     randomCount: 0
 };
+
+setFuenteBloqueados(() => (!state.isGuest && state.user?.bloqueados) || []);
 
 export function isLoggedIn() {
     return !state.isGuest && !!state.user;

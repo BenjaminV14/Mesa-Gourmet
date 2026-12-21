@@ -19,7 +19,7 @@ let goTo = () => {};
 export function setReportesHandlers(render, navigate) { rerender = render; goTo = navigate; }
 
 export function renderReportes() {
-    const lista = db.reports.filter(r => r.tipo !== 'resena' && (verResueltos || r.estado === 'abierto'));
+    const lista = db.reports.filter(r => !['resena', 'video', 'usuario'].includes(r.tipo) && (verResueltos || r.estado === 'abierto'));
     return `
         <div class="adm-head">
             <h1 class="adm-title">Reportes de usuarios</h1>

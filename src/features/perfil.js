@@ -31,6 +31,16 @@ async function borrarMisArchivos(uid) {
             }
         };
         await recorrer(uid).catch(() => {});
+        // Por si el servidor no deja listar la carpeta: también las fotos y videos conocidos de sus reseñas
+        const marca = `/object/public/${bucket}/`;
+        const conocidas = bucket === 'videos'
+            ? db.videos.filter(v => v.usuarioId === uid).flatMap(v => [v.archivoUrl, v.portada])
+            : [...db.reviews.filter(r => r.usuario.id === uid).flatMap(r => (r.fotos || []).map(f => f.path || f.url)), state.user?.avatarUrl];
+        for (const u of conocidas) {
+            if (!u) continue;
+            const ruta = u.includes(marca) ? decodeURIComponent(u.split(marca)[1].split('?')[0]) : u;
+            if (ruta.startsWith(`${uid}/`) && !rutas.includes(ruta)) rutas.push(ruta);
+        }
         for (let i = 0; i < rutas.length; i += 100) await supabase.storage.from(bucket).remove(rutas.slice(i, i + 100)).catch(() => {});
     }
 }
@@ -180,13 +190,14 @@ export function renderPerfil() {
         <section class="profile-section">
             <div class="profile-section-title">⚙️ Configuración</div>
             <div class="settings-list">
-                <button class="settings-row" data-action="settings-notif">🔔 Notificaciones <span class="chev">›</span></button>
+                <!-- Notificaciones: se vuelven a mostrar cuando existan los avisos al celular (las tiendas rechazan opciones que no hacen nada) -->
                 <button class="settings-row" data-action="settings-diet">🥗 Mis necesidades alimentarias <span class="chev">›</span></button>
                 <button class="settings-row" data-action="settings-privacy">🔒 Privacidad <span class="chev">›</span></button>
                 <button class="settings-row" data-action="open-welcome">⭐ Cambiar mi comida favorita <span class="chev">›</span></button>
                 <button class="settings-row" data-action="install-app" ${canInstall() ? '' : 'hidden'}>📲 Instalar la app en este dispositivo</button>
                 <button class="settings-row" data-action="show-terms">📄 Términos y condiciones</button>
                 <button class="settings-row" data-action="show-privacy">🛡️ Política de privacidad</button>
+                <a class="settings-row" href="./soporte.html" target="_blank" rel="noopener">💬 Ayuda y soporte <span class="chev">›</span></a>
                 <button class="settings-row" data-action="download-data">📦 Descargar mis datos</button>
                 <button class="settings-row danger" data-action="delete-account">🗑️ Eliminar mi cuenta</button>
                 <button class="settings-row danger" data-action="logout">🚪 Cerrar sesión</button>
@@ -354,7 +365,8 @@ registerActions({
                 ${toggleRow('priv_publico', 'Perfil público', p.perfilPublico ?? true, 'Otros pueden ver tus reseñas y seguirte')}
                 ${toggleRow('priv_comparte', 'Compartir mi nombre con los locales donde sea Top 50', !!state.user.comparteConLocales, 'Si quedas en el Top 50 de clientes de un local, le enviamos tu nombre, apellido y @usuario una vez al mes para que pueda ofrecerte beneficios. Si lo desactivas, igual ves tu puesto, pero el local no recibe tus datos.')}
                 ${toggleRow('priv_ubicacion', 'Usar mi ubicación', p.usarUbicacion ?? true, 'Solo para mostrar locales cercanos; no la guardamos')}
-            </div>`,
+            </div>
+            <button class="settings-link" data-action="blocked-list">🚫 Usuarios bloqueados (${(state.user.bloqueados || []).length}) ›</button>`,
             actions: [{ label: 'Guardar', action: 'save-privacy', variant: 'primary' }]
         });
     },

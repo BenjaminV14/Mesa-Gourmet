@@ -1,4 +1,5 @@
 // Punto de entrada de la app Mesa Gourmet
+import './utils/sin-marcos.js';
 import './style.css';
 import './app.css';
 import './desktop.css';
@@ -16,9 +17,21 @@ import { setupPwa } from './services/pwa.js';
 import { remoto, supabase, mensajeError } from './services/supabase.js';
 import { cargarTodo, cargarUsuario, configurarAvisos, escucharCambios } from './data/remoto.js';
 import { showToast } from './ui/feedback.js';
+import { setRefrescarVistas } from './features/seguridad-usuarios.js';
+import { renderPerfil } from './features/perfil.js';
 
-function requestLocation() {
+// La ubicación NO se pide al abrir la app (las tiendas piden hacerlo cuando la persona la necesita):
+// se usa solo si ya dio permiso antes y no la desactivó en Perfil → Privacidad.
+// "Cerca de ti" y el mapa la piden al tocarlos.
+async function requestLocation() {
     if (!navigator.geolocation) return;
+    if (state.user && !state.isGuest && state.user.preferencias?.usarUbicacion === false) return;
+    try {
+        const permiso = await navigator.permissions?.query({ name: 'geolocation' });
+        if (!permiso || permiso.state !== 'granted') return;
+    } catch {
+        return;   // el navegador no dice si hay permiso: se espera a que la persona toque "Cerca de ti"
+    }
     navigator.geolocation.getCurrentPosition(pos => {
         state.userLocation = { lat: pos.coords.latitude, lng: pos.coords.longitude };
         state.hasRealLocation = true;
@@ -88,6 +101,14 @@ function enterApp({ withSplash = true } = {}) {
 setReviewPublishedHandler(() => {
     refreshLocalDetail();
     if (state.currentView === 'resenas') refreshResenas();
+});
+
+// Después de bloquear, desbloquear o borrar algo se redibuja lo que esté a la vista
+setRefrescarVistas(() => {
+    refreshLocalDetail();
+    if (state.currentView === 'resenas') { refreshResenas(); window.dispatchEvent(new CustomEvent('mg:videos-cambiaron')); }
+    if (state.currentView === 'inicio') renderResults();
+    if (state.currentView === 'perfil') renderPerfil();
 });
 
 initAuth({ onEnter: () => enterApp(), arrancando: () => arrancando });
