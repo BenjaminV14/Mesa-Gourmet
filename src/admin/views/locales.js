@@ -2,7 +2,7 @@
 import { db, persist, getLocal, cerrarLocal, reactivarLocal, siguienteIdLocal } from '../../data/store.js';
 import { registerActions } from '../../ui/actions.js';
 import { esc, safeUrl } from '../../utils/html.js';
-import { DIAS_SEMANA, estadoHorario } from '../../utils/time.js';
+import { DIAS_SEMANA, estadoHorario, vacacionesDe, fechaCorta } from '../../utils/time.js';
 import { isSponsored } from '../../features/sponsors.js';
 import { notaActual, DIETAS as DIETAS_APP } from '../../data/metrics.js';
 import { CARACTERISTICAS_KEYWORDS } from '../survey.js';
@@ -29,6 +29,7 @@ const EXTRAS = [
 const ORDEN_DIAS = ['Lunes', 'Martes', 'Miércoles', 'Jueves', 'Viernes', 'Sábado', 'Domingo'];
 
 let editingId = null;
+let vacacionesId = null;   // local cuyas vacaciones se están anotando
 let filtro = '';
 let rerender = () => {};
 
@@ -43,6 +44,7 @@ export function renderLocales() {
             <h1 class="adm-title">Locales</h1>
             <button class="adm-btn primary" data-action="adm-local-new">＋ Nuevo local</button>
         </div>
+        ${vacacionesId !== null ? vacacionesHtml(getLocal(vacacionesId)) : ''}
         <input class="adm-search" type="search" placeholder="Buscar local…" value="${esc(filtro)}" data-input="adm-local-filter" aria-label="Buscar local">
         <div class="adm-table-wrap">
             <table class="adm-table">
@@ -52,10 +54,13 @@ export function renderLocales() {
                         <tr>
                             <td><div class="adm-local-cell"><img src="${esc(safeUrl(l.imagen))}" alt=""><b>${esc(l.nombre)}</b> ${isSponsored(l) ? statusPill('★ Destacado', 'gold') : ''}</div></td>
                             <td>${esc(l.tipo)}</td>
-                            <td>${esc(estadoHorario(l).etiqueta)}</td>
+                            <td>${esc(estadoHorario(l).etiqueta)}${resumenVacaciones(l)}</td>
                             <td>${notaActual(l.id).total ? notaActual(l.id).total.toFixed(1) : '—'}</td>
                             <td>${(l.menu || []).length}</td>
-                            <td class="adm-row-actions"><button class="adm-btn small" data-action="adm-local-edit" data-id="${l.id}">Editar</button></td>
+                            <td class="adm-row-actions">
+                                <button class="adm-btn small" data-action="adm-local-edit" data-id="${l.id}">Editar</button>
+                                <button class="adm-btn small" data-action="adm-vac-open" data-id="${l.id}" title="Anotar o cambiar las vacaciones del local">🏖️ Vacaciones</button>
+                            </td>
                         </tr>`).join('')}
                 </tbody>
             </table>
@@ -65,6 +70,41 @@ export function renderLocales() {
 }
 
 /** Locales que cerraron: archivados, no aparecen en la app, pero conservan sus reseñas y su historial */
+// =================== VACACIONES ===================
+
+/** Debajo del estado en la tabla: "🏖️ hasta el 15 de enero" o "🏖️ desde el 1 de febrero" */
+function resumenVacaciones(l) {
+    const v = vacacionesDe(l);
+    if (!v) return '';
+    const texto = v.cuando === 'ahora' ? `hasta el ${fechaCorta(v.hasta)}` : `del ${fechaCorta(v.desde)} al ${fechaCorta(v.hasta)}`;
+    return `<br><small class="adm-vac-resumen">🏖️ ${esc(texto)}</small>`;
+}
+
+function vacacionesHtml(l) {
+    if (!l) return '';
+    const v = l.vacaciones || {};
+    return `
+        <section class="adm-card adm-vac-card" id="admVacCard">
+            <h2>🏖️ Vacaciones de ${esc(l.nombre)}</h2>
+            <p class="adm-help">Mientras dure, la app muestra el local como "De vacaciones" y dice cuándo vuelve. Hasta 30 días antes avisa
+            "Cierra por vacaciones del … al …". Puedes cambiar las fechas cuando quieras (si cierran después o abren antes),
+            y al pasar la fecha de término el local vuelve solo a su horario normal.</p>
+            <div class="adm-grid">
+                ${field('Desde (primer día cerrado)', 'vac_desde', v.desde || '', { type: 'date' })}
+                ${field('Hasta (último día cerrado)', 'vac_hasta', v.hasta || '', { type: 'date' })}
+                ${field('Nota (opcional)', 'vac_nota', v.nota || '', { full: true, placeholder: 'Ej: Delivery sigue funcionando' })}
+            </div>
+            <p class="adm-error" id="admVacError" role="alert" hidden></p>
+            <div class="adm-form-actions">
+                <span class="adm-row-actions">
+                    <button type="button" class="adm-btn ghost" data-action="adm-vac-cancel">Cancelar</button>
+                    ${v.desde ? `<button type="button" class="adm-btn danger" data-action="adm-vac-clear" data-id="${l.id}">Quitar vacaciones</button>` : ''}
+                </span>
+                <button type="button" class="adm-btn primary" data-action="adm-vac-save" data-id="${l.id}">Guardar vacaciones</button>
+            </div>
+        </section>`;
+}
+
 function cerradosHtml() {
     const cerrados = db.localesCerrados || [];
     if (!cerrados.length) return '';
@@ -165,6 +205,8 @@ function renderForm(local) {
                     ${ORDEN_DIAS.map(dia => field(dia, `f_h_${DIAS_SEMANA.indexOf(dia)}`, (l.horariosSemana || {})[dia] || 'Cerrado', { attrs: 'pattern="(\\d{1,2}:\\d{2}\\s*-\\s*\\d{1,2}:\\d{2})|Cerrado"' })).join('')}
                 </div>
                 <button type="button" class="adm-btn small" data-action="adm-copy-hours">Copiar el horario del lunes a todos los días</button>
+                ${local ? `<p class="adm-help">🏖️ ${vacacionesDe(l) ? esc(`Vacaciones del ${fechaCorta(l.vacaciones.desde)} al ${fechaCorta(l.vacaciones.hasta)}`) : 'Sin vacaciones anotadas'}.
+                    <button type="button" class="adm-btn small" data-action="adm-vac-open" data-id="${l.id}">Anotar o cambiar vacaciones</button></p>` : ''}
             </section>
 
             <section class="adm-card">
@@ -291,6 +333,37 @@ registerActions({
     'adm-local-new': () => { editingId = 'nuevo'; rerender(); },
     'adm-local-edit': el => { editingId = Number(el.dataset.id); rerender(); },
     'adm-local-back': () => { editingId = null; rerender(); },
+    'adm-vac-open': el => {
+        vacacionesId = Number(el.dataset.id);
+        editingId = null;
+        rerender();
+        document.getElementById('admVacCard')?.scrollIntoView({ block: 'start', behavior: 'smooth' });
+    },
+    'adm-vac-cancel': () => { vacacionesId = null; rerender(); },
+    'adm-vac-save': el => {
+        const local = getLocal(Number(el.dataset.id));
+        const desde = val('vac_desde');
+        const hasta = val('vac_hasta');
+        const error = document.getElementById('admVacError');
+        const fail = msg => { error.textContent = msg; error.hidden = false; };
+        if (!desde || !hasta) return fail('Anota la fecha de inicio y la de término.');
+        if (hasta < desde) return fail('La fecha de término no puede ser anterior a la de inicio.');
+        local.vacaciones = { desde, hasta, nota: val('vac_nota').slice(0, 120) };
+        persist();
+        vacacionesId = null;
+        toast(`Vacaciones de ${local.nombre} guardadas`);
+        rerender();
+    },
+    'adm-vac-clear': el => {
+        const local = getLocal(Number(el.dataset.id));
+        confirmDialog(`¿Quitar las vacaciones de ${local.nombre}? Vuelve a su horario normal.`, () => {
+            local.vacaciones = null;
+            persist();
+            vacacionesId = null;
+            toast('Vacaciones quitadas');
+            rerender();
+        }, 'Quitar vacaciones');
+    },
     'adm-local-filter': el => {
         filtro = el.value;
         rerender();

@@ -17,11 +17,55 @@ function formatMinutes(total) {
     return `${String(Math.floor(m / 60)).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}`;
 }
 
+// =================== VACACIONES ===================
+// Cada local puede tener un periodo de vacaciones (desde y hasta, ambos incluidos), editable en el panel.
+// Pasada la fecha "hasta", el local vuelve solo a su horario normal.
+
+const MESES = ['enero', 'febrero', 'marzo', 'abril', 'mayo', 'junio', 'julio', 'agosto', 'septiembre', 'octubre', 'noviembre', 'diciembre'];
+const aFecha = iso => { const [y, m, d] = String(iso).split('-').map(Number); return new Date(y, m - 1, d); };
+const diaDe = date => new Date(date.getFullYear(), date.getMonth(), date.getDate());
+
+/** "15 de enero" (o "15 de enero de 2028" si no es este año) */
+export function fechaCorta(iso, hoy = new Date()) {
+    const f = aFecha(iso);
+    return `${f.getDate()} de ${MESES[f.getMonth()]}${f.getFullYear() !== hoy.getFullYear() ? ` de ${f.getFullYear()}` : ''}`;
+}
+
+/** Vacaciones del local: 'ahora' (está de vacaciones), 'pronto' (empiezan dentro de 30 días) o null */
+export function vacacionesDe(local, date = new Date()) {
+    const v = local?.vacaciones;
+    if (!v?.desde || !v?.hasta) return null;
+    const hoy = diaDe(date);
+    const desde = aFecha(v.desde);
+    const hasta = aFecha(v.hasta);
+    if (hoy > hasta) return null;
+    if (hoy >= desde) return { ...v, cuando: 'ahora' };
+    if ((desde - hoy) / 86400000 <= 30) return { ...v, cuando: 'pronto' };
+    return { ...v, cuando: 'despues' };
+}
+
+/** Texto para la ficha: "De vacaciones hasta el 15 de enero" o "Cierra por vacaciones del 1 al 15 de febrero" */
+export function textoVacaciones(local, date = new Date()) {
+    const v = vacacionesDe(local, date);
+    if (!v || v.cuando === 'despues') return '';
+    const nota = v.nota ? ` · ${v.nota}` : '';
+    return v.cuando === 'ahora'
+        ? `🏖️ De vacaciones hasta el ${fechaCorta(v.hasta, date)}${nota}`
+        : `🏖️ Cierra por vacaciones del ${fechaCorta(v.desde, date)} al ${fechaCorta(v.hasta, date)}${nota}`;
+}
+
 /**
  * Estado del local según su horario:
- * { codigo: 'abierto' | 'cierra-pronto' | 'abre-pronto' | 'cerrado', etiqueta, detalle }
+ * { codigo: 'abierto' | 'cierra-pronto' | 'abre-pronto' | 'cerrado' | 'vacaciones', etiqueta, detalle }
  */
 export function estadoHorario(local, date = new Date()) {
+    const vac = vacacionesDe(local, date);
+    if (vac?.cuando === 'ahora') {
+        const vuelve = aFecha(vac.hasta);
+        vuelve.setDate(vuelve.getDate() + 1);
+        const iso = `${vuelve.getFullYear()}-${vuelve.getMonth() + 1}-${vuelve.getDate()}`;
+        return { codigo: 'vacaciones', etiqueta: 'De vacaciones', detalle: `Vuelve el ${fechaCorta(iso, date)}` };
+    }
     const horarios = local.horariosSemana || {};
     const now = date.getHours() * 60 + date.getMinutes();
     const hoy = parseRango(horarios[DIAS_SEMANA[date.getDay()]]);

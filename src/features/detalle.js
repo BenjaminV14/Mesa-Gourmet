@@ -8,7 +8,7 @@ import { estadoBadge, sponsoredBadge, emptyState, ratingStars } from '../ui/card
 import { esc, safeUrl, formatPrice } from '../utils/html.js';
 import { formatTelefono } from '../utils/text.js';
 import { registrarMetrica } from '../services/metricas.js';
-import { estadoHorario, DIAS_SEMANA, formatFechaEvento, promoVigente, horarioPromo, esDescuentoTarjeta, horarioOrdenado, diasPromo } from '../utils/time.js';
+import { estadoHorario, DIAS_SEMANA, formatFechaEvento, promoVigente, horarioPromo, esDescuentoTarjeta, horarioOrdenado, diasPromo, textoVacaciones } from '../utils/time.js';
 import { requireAccount } from './auth.js';
 import { reviewCard } from './review-card.js';
 import { openReviewForm } from './review-form.js';
@@ -61,6 +61,7 @@ export function showLocalDetail(localId, tab = 'info') {
             <h1 class="detail-name">${esc(local.nombre)}</h1>
             <p class="detail-type">${esc(local.tipo)} ${sponsoredBadge(local)}</p>
             <p class="detail-status">${estadoBadge(local)} <span>${esc(estadoHorario(local).detalle)}</span></p>
+            ${textoVacaciones(local) ? `<p class="detail-vacaciones">${esc(textoVacaciones(local))}</p>` : ''}
             <nav class="detail-tabs-nav" role="tablist">
                 ${tabs.map(([key, label]) => `<button class="detail-tab-btn" role="tab" data-action="local-tab" data-tab="${key}">${label}</button>`).join('')}
             </nav>
