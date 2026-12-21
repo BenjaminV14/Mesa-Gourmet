@@ -50,6 +50,7 @@ function localDesdeFila(l, extra) {
         descripcion: l.descripcion || '', imagen: l.imagen_url || '', lat: l.lat, lng: l.lng,
         horariosSemana: horarioOrdenado(l.horarios || {}), horarioFeriados: l.horario_feriados || '', mediosPago: l.medios_pago || '',
         celiacoSeguro: typeof l.celiaco_seguro === 'boolean' ? l.celiaco_seguro : null,
+        vacaciones: l.vacaciones_desde && l.vacaciones_hasta ? { desde: l.vacaciones_desde, hasta: l.vacaciones_hasta, nota: l.vacaciones_nota || '' } : null,
         tematica: l.tematica || '',
         horasPeak: l.horas_peak || '', diasPeak: l.dias_peak || '',
         caracteristicas: l.caracteristicas || [], caracteristicasDetalle: l.caracteristicas_detalle || {},
@@ -330,6 +331,8 @@ function filaDeLocal(l) {
         // Capacidad y tipo de público son solo para el administrador: quedan en la encuesta, no en la tabla pública
         capacidad: null, ambiente: null, tematica: l.tematica || null,
         celiaco_seguro: typeof l.celiacoSeguro === 'boolean' ? l.celiacoSeguro : null,
+        // Vacaciones del local (actualizacion-10)
+        vacaciones_desde: l.vacaciones?.desde || null, vacaciones_hasta: l.vacaciones?.hasta || null, vacaciones_nota: l.vacaciones?.nota || null,
         horas_peak: l.horasPeak || null, dias_peak: l.diasPeak || null, caracteristicas: l.caracteristicas || [],
         caracteristicas_detalle: l.caracteristicasDetalle || {}, etiquetas: l.etiquetas || [],
         beneficio_top50: l.beneficioTop50 || null,

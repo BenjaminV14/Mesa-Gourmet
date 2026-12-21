@@ -34,6 +34,7 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
 .badge.estado-cierra-pronto { background: var(--estado-cierra); color: #1f1300; }
 .badge.estado-abre-pronto { background: var(--estado-abre); }
 .badge.estado-cerrado { background: var(--estado-cerrado); }
+.badge.estado-vacaciones { background: #0e7490; color: #fff; }
 .badge-sponsored {
     display: inline-block; font-size: 0.65rem; font-weight: 700; letter-spacing: 0.02em;
     padding: 2px 7px; border-radius: 8px; background: rgba(255, 215, 0, 0.15); color: var(--mesa-gold);
@@ -807,3 +808,5 @@ a.settings-row { text-decoration: none; }
 .cerca-plato small { color: #94a3b8; }
 .cerca-volver { margin-top: 10px; font-size: 0.85rem; }
 @keyframes cerca-in { from { opacity: 0; transform: scale(.97); } to { opacity: 1; transform: none; } }
+
+.detail-vacaciones { margin: 6px auto 0; padding: 6px 12px; max-width: 520px; border-radius: 10px; background: rgba(14, 116, 144, 0.25); color: #cffafe; font-size: 0.85rem; font-weight: 600; }

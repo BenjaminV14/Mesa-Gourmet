@@ -421,3 +421,5 @@ button, input, select, textarea { font: inherit; color: inherit; }
 .adm-ver-mas { margin-top: 6px; font-weight: 600; }
 .adm-import-tools { white-space: nowrap; }
 .adm-import-tools .adm-btn + .adm-btn { margin-left: 4px; }
+.adm-vac-card { border: 1px solid #0e7490; }
+.adm-vac-resumen { color: #0e7490; font-weight: 600; }
