@@ -33,7 +33,7 @@ jobs:
           else
             echo "listo=si" >> "$GITHUB_OUTPUT"
           fi
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         if: steps.secretos.outputs.listo == 'si'
       - uses: supabase/setup-cli@v1
         if: steps.secretos.outputs.listo == 'si'
