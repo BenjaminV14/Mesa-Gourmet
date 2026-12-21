@@ -177,7 +177,8 @@ async function submitReview(event) {
         isDrink: seleccion.every(s => s.item.isDrink),
         // Para la misión "Cazador de promociones"
         enPromocion: isSponsored(local) || promoActiva,
-        estado: rechazada || sinFecha ? 'pendiente' : 'publicada',
+        // En línea toda reseña entra en revisión: la IA publica sola las claras (actualizacion-9)
+        estado: rechazada || sinFecha || remoto ? 'pendiente' : 'publicada',
         motivoRevision: rechazada ? 'Foto dudosa' : sinFecha ? 'Fotos sin fecha' : ''
     };
 
@@ -202,7 +203,10 @@ async function submitReview(event) {
     track('resena_publicada', { localId: local.id, fotos: fotos.length, estado: review.estado });
 
     document.getElementById('reviewModal').remove();
-    if (review.estado === 'pendiente') {
+    if (remoto && !rechazada && !sinFecha) {
+        showToast('¡Gracias! Estamos revisando tus fotos: tu reseña se publica en unos minutos.', 5000);
+        checkLevelUp(previousCount, previousLogros);
+    } else if (review.estado === 'pendiente') {
         showToast(rechazada ? 'Una foto no parece corresponder al plato. Tu reseña quedó en revisión.'
             : 'Tus fotos no traen la fecha en que se tomaron, así que un moderador revisará la reseña antes de publicarla.', 5000);
     } else {

@@ -51,7 +51,7 @@ export function renderModeracion() {
 
         <section class="adm-card">
             <h2>Reseñas en revisión (${pendientes.length})</h2>
-            <p class="adm-help">Reseñas ocultas hasta que decidas: la IA marcó una foto o el comentario, o las fotos no traen la fecha en que se tomaron (no se puede comprobar la visita).
+            <p class="adm-help">Reseñas ocultas hasta que decidas: la IA aún no las revisa o no está activada, marcó una foto o el comentario, o las fotos no traen la fecha en que se tomaron (no se puede comprobar la visita).
             Lo que decidas queda en el <b>manual de decisiones</b> (Resumen): si repites la misma decisión, el asistente la sugiere y puede hacerla sola.</p>
             ${pendientes.length ? pendientes.map(r => reviewBlock(r, motivoRevision(r).texto, `
                 <button class="adm-btn small primary" data-action="adm-review-approve" data-id="${esc(r.id)}">Aprobar</button>

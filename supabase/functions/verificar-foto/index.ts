@@ -1,7 +1,8 @@
 // Supabase Edge Function: revisa con IA (Claude) si cada foto de una reseña muestra el plato indicado,
-// y si el comentario se puede publicar. Las fotos aprobadas quedan visibles; las dudosas pasan a Moderación;
-// si alguna claramente no es comida (o es inapropiada), o el comentario tiene insultos, datos personales
-// o publicidad, la reseña completa queda en revisión. Las críticas duras pero honestas se publican.
+// y si el comentario se puede publicar. Toda reseña nueva llega "pendiente" (actualizacion-9): si todas las
+// fotos son claramente del plato, el comentario está bien y las fotos traen fecha, la función la publica sola.
+// Si no, queda en Moderación y la decide el administrador. Esas decisiones se le muestran a la IA en las
+// revisiones siguientes, así aprende el criterio del panel. Las críticas duras pero honestas se publican.
 //
 // Flujo seguro: la app guarda la reseña, sube las fotos a Storage (una fila por foto en resena_fotos,
 // siempre sin verificar) y luego llama a esta función con el id. La función (no la app) descarga cada
@@ -35,6 +36,8 @@ Decide si la foto corresponde a ese plato o producto:
 - "aprobada": la foto muestra comida o bebida compatible con el nombre (no tiene que ser idéntica a una foto de catálogo; una presentación casera o parcial está bien).
 - "rechazada": la foto claramente no es ese plato ni comida relacionada (por ejemplo una mascota, un meme, una captura de pantalla, una persona sin comida, otro tipo de plato muy distinto).
 - "revision": no se puede saber con seguridad (foto muy oscura, borrosa, muy lejana, o el nombre del plato es ambiguo).
+Una foto "aprobada" hace que la reseña se publique sin que nadie más la mire: usa "aprobada" solo cuando sea evidente.
+Ante cualquier duda, responde "revision" y la verá una persona.
 El "motivo" va en español, en una frase corta y amable que se le puede mostrar al usuario.`;
 
 const COMENTARIO_SCHEMA = {
@@ -81,6 +84,26 @@ function toBase64(bytes: Uint8Array): string {
   return btoa(binary);
 }
 
+// Lo que el administrador decidió en casos dudosos (manual de decisiones del panel): se le muestra a la IA
+// para que aplique el mismo criterio. Solo el texto del caso y la decisión, sin datos de usuarios.
+const NOMBRE_DECISION: Record<string, string> = {
+  ok: "dejó la foto", quitar: "quitó la foto", aprobar: "publicó la reseña", rechazar: "rechazó la reseña",
+};
+async function criterioDelAdministrador(): Promise<string> {
+  const { data } = await admin
+    .from("decisiones_admin")
+    .select("tipo, caso, decision")
+    .or("tipo.like.foto%,tipo.like.resena-revision%")
+    .order("creado_at", { ascending: false })
+    .limit(40);
+  const lineas = (data || [])
+    .filter((d) => d.caso)
+    .map((d) => `- Duda: "${String(d.caso).slice(0, 140)}" → el administrador ${NOMBRE_DECISION[d.decision] || d.decision}.`);
+  if (!lineas.length) return "";
+  return `\n\nDecisiones recientes del administrador en casos que antes quedaron en duda. Aplica el mismo criterio:\n${lineas.join("\n")}`;
+}
+let criterio = "";
+
 async function askClaude(data: string, mediaType: ImageMediaType, dish: string): Promise<Verdict> {
   try {
     const response = await anthropic.beta.messages.create({
@@ -93,7 +116,7 @@ async function askClaude(data: string, mediaType: ImageMediaType, dish: string):
         effort: "low", // tarea simple de clasificación
         format: { type: "json_schema", schema: RESULT_SCHEMA },
       },
-      system: SYSTEM_PROMPT,
+      system: SYSTEM_PROMPT + criterio,
       messages: [
         {
           role: "user",
@@ -206,6 +229,7 @@ Deno.serve(async (req) => {
   }
 
   // 4. Verificar cada foto con IA (de a 4 a la vez) y aplicar el resultado
+  criterio = await criterioDelAdministrador().catch(() => "");
   const revisar = async (foto: Foto) => {
     const verdict = await verificarFoto(foto);
     if (verdict.estado === "aprobada") {
@@ -222,11 +246,15 @@ Deno.serve(async (req) => {
     resultados.push(...await Promise.all(pendientes.slice(i, i + 4).map(revisar)));
   }
 
-  // 5. Si alguna foto claramente no corresponde, la reseña queda oculta hasta que un moderador decida
-  const enRevision = resultados.some((r) => r.estado === "rechazada") || comentario.estado === "revision";
-  if (enRevision) {
+  // 5. Se publica sola solo si todo está claro: todas las fotos aprobadas, el comentario bien y fotos con fecha
+  //    (sin fecha no se puede comprobar la visita). Si no, queda pendiente para Moderación.
+  const todoClaro = resultados.length > 0 && resultados.every((r) => r.estado === "aprobada")
+    && comentario.estado === "ok" && resena.motivo_revision !== "Fotos sin fecha";
+  if (todoClaro) {
+    await admin.from("resenas").update({ estado: "publicada" }).eq("id", resena.id).eq("estado", "pendiente");
+  } else {
     await admin.from("resenas").update({ estado: "pendiente" }).eq("id", resena.id).eq("estado", "publicada");
   }
 
-  return json({ estado: enRevision ? "pendiente" : resena.estado, fotos: resultados, comentario });
+  return json({ estado: todoClaro ? "publicada" : "pendiente", fotos: resultados, comentario });
 });

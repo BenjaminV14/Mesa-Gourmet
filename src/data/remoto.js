@@ -636,8 +636,8 @@ export function borrarMiContenido(tipo, id) {
 
 let tiempoReal = null;
 
-/** Escucha reseñas, fotos y videos nuevos de otras personas y recarga los datos */
-export function escucharCambios(alCambiar) {
+/** Escucha reseñas, fotos y videos nuevos, y los cambios del panel (locales, cartas, eventos, promos), y recarga */
+export function escucharCambios(alCambiar, { catalogo = true } = {}) {
     if (tiempoReal) return;
     let espera = null;
     const recargar = () => {
@@ -648,11 +648,12 @@ export function escucharCambios(alCambiar) {
             window.dispatchEvent(new CustomEvent('mg:data-changed'));
         }), 1500);
     };
-    tiempoReal = supabase.channel('cambios-app')
-        .on('postgres_changes', { event: '*', schema: 'public', table: 'resenas' }, recargar)
-        .on('postgres_changes', { event: '*', schema: 'public', table: 'resena_fotos' }, recargar)
-        .on('postgres_changes', { event: '*', schema: 'public', table: 'videos' }, recargar)
-        .subscribe();
+    tiempoReal = supabase.channel('cambios-app');
+    // Lo que editas en el panel llega solo a la app abierta (actualizacion-9: tablas en tiempo real).
+    // El panel no escucha su propio catálogo: recargarlo mientras editas borraría lo que no has guardado.
+    const tablas = ['resenas', 'resena_fotos', 'videos', ...(catalogo ? ['locales', 'platos', 'eventos', 'promociones'] : [])];
+    for (const table of tablas) tiempoReal.on('postgres_changes', { event: '*', schema: 'public', table }, recargar);
+    tiempoReal.subscribe();
 }
 
 if (remoto) {
