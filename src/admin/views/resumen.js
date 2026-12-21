@@ -22,7 +22,7 @@ export function renderResumen() {
     const sinCarta = db.locales.filter(l => !(l.menu || []).length);
 
     const atencion = [
-        ...reportesAbiertos.slice(0, 5).map(r => ({ icon: '⚠️', text: `Reporte: ${r.tipo}${r.localId ? ` en ${db.locales.find(l => l.id === r.localId)?.nombre || ''}` : ''}`, go: 'reportes' })),
+        ...reportesAbiertos.slice(0, 5).map(r => ({ icon: '⚠️', text: `Reporte: ${{ resena: 'reseña', video: 'video', usuario: 'perfil' }[r.tipo] || r.tipo}${r.localId ? ` en ${db.locales.find(l => l.id === r.localId)?.nombre || ''}` : ''}`, go: ['resena', 'video', 'usuario'].includes(r.tipo) ? 'moderacion' : 'reportes' })),
 
         ...porVencer.map(l => ({ icon: '⏳', text: `El destacado de ${l.nombre} vence en ${diasRestantesPatrocinio(l)} día(s)`, go: 'patrocinios' })),
         ...nuevosVip().map(v => ({ icon: '👑', text: `${v.usuario.nombre} (@${v.usuario.username || ''}) lleva ${v.visitas} visitas en ${v.local.nombre} este mes: será cliente VIP al cerrar el mes`, go: 'metricas' })),

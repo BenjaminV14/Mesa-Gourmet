@@ -8,6 +8,7 @@ import { openSheet, closeSheet } from '../ui/feedback.js';
 import { esc, avatarContent } from '../utils/html.js';
 import { calculateLevel, levelName, computeLogros } from './gamification.js';
 import { reviewCard } from './review-card.js';
+import { botonOpciones } from './seguridad-usuarios.js';
 
 export function openPublicProfile(userId) {
     if (isLoggedIn() && userId === state.user.id) {
@@ -20,6 +21,22 @@ export function openPublicProfile(userId) {
         .sort((a, b) => new Date(b.fecha) - new Date(a.fecha));
     const u = resenas[0]?.usuario;
     if (!u) return;
+    const opciones = botonOpciones({ tipo: 'usuario', id: userId, autorId: userId, autorNombre: u.nombre, autorUsername: u.username || '' }, 'more-btn public-more');
+    // Usuario bloqueado: no se muestra lo que publica, solo la opción de desbloquear
+    if (isLoggedIn() && state.user.bloqueados.includes(userId)) {
+        return openSheet({
+            id: 'publicProfile',
+            title: '',
+            body: `<div class="public-profile">
+                <div class="public-head">
+                    <span class="profile-avatar-large">${avatarContent(u)}</span>
+                    <div class="public-names"><h2>${esc(u.nombre)}</h2><p>@${esc(u.username || '')}</p></div>
+                </div>
+                <p class="muted center">🚫 Bloqueaste a este usuario. No ves sus reseñas, fotos ni videos.</p>
+            </div>`,
+            actions: [{ label: 'Desbloquear', action: 'user-unblock', data: { user: userId } }, { label: 'Cerrar', action: 'close-sheet', variant: 'ghost' }]
+        });
+    }
     // Perfil privado (Perfil → Privacidad): sus reseñas siguen en la ficha de cada local, pero no se muestra su perfil
     if (u.perfilPublico === false) {
         return openSheet({
@@ -29,6 +46,7 @@ export function openPublicProfile(userId) {
                 <div class="public-head">
                     <span class="profile-avatar-large">${avatarContent(u)}</span>
                     <div class="public-names"><h2>${esc(u.nombre)}</h2><p>@${esc(u.username || '')}</p></div>
+                    ${opciones}
                 </div>
                 <p class="muted center">🔒 Este perfil es privado.</p>
             </div>`,
@@ -55,6 +73,7 @@ export function openPublicProfile(userId) {
                     <p>@${esc(u.username || '')}</p>
                     <span class="profile-level-pill">⭐ Nivel ${nivel} · ${esc(levelName(nivel))}</span>
                 </div>
+                ${opciones}
             </div>
             <button class="follow-btn public-follow ${sigo ? 'is-on' : ''}" data-action="follow-user" data-user="${esc(userId)}">${sigo ? 'Siguiendo' : 'Seguir'}</button>
             <div class="profile-stats">

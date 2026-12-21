@@ -138,6 +138,21 @@ export function publishedReviews() {
     return db.reviews.filter(r => r.estado === 'publicada' && !estaCerrado(r.localId));
 }
 
+// =================== USUARIOS BLOQUEADOS ===================
+// Lo que publica alguien que bloqueaste no se te muestra (reseñas, fotos de la carta y videos).
+// Las notas de los locales no cambian: se calculan con todas las reseñas publicadas.
+let fuenteBloqueados = () => [];
+export function setFuenteBloqueados(fn) { fuenteBloqueados = fn; }
+export function estaBloqueado(userId) {
+    return !!userId && fuenteBloqueados().includes(userId);
+}
+/** Quita de la lista lo publicado por usuarios bloqueados (reseñas o videos) */
+export function sinBloqueados(items) {
+    const ids = fuenteBloqueados();
+    if (!ids.length) return items;
+    return items.filter(x => !ids.includes(x.usuario?.id ?? x.usuarioId));
+}
+
 export function approvedVideos() {
     return db.videos.filter(v => v.estado === 'aprobado' && !estaCerrado(v.localId));
 }

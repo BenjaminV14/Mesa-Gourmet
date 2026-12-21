@@ -1,5 +1,5 @@
 // Cálculos a partir de las reseñas: notas, carta por popularidad, escala dietética, rankings y clientes frecuentes.
-import { db, publishedReviews, getLocal } from './store.js';
+import { db, publishedReviews, getLocal, sinBloqueados } from './store.js';
 import { CATEGORIAS, categoriasDePlato, nombreProducto } from './categorias.js';
 import { normalize } from '../utils/text.js';
 
@@ -46,7 +46,7 @@ export function notaActual(localId) {
 /** Todas las fotos de la comunidad de un plato de un local */
 export function fotosDePlato(localId, itemNombre) {
     const key = normalize(itemNombre);
-    return reviewsPublicadasDe(localId).flatMap(r => (r.fotos || [])
+    return sinBloqueados(reviewsPublicadasDe(localId)).flatMap(r => (r.fotos || [])
         .filter(f => normalize(f.item) === key)
         .map(f => ({ ...f, reviewId: r.id, autor: r.usuario, fecha: f.fecha || r.fecha })));
 }

@@ -1,6 +1,6 @@
 // Misiones, insignias y "Descubrir platos". Solo para cuentas registradas.
 import { state } from '../state.js';
-import { getLocal, publishedReviews, loadSearchHistory } from '../data/store.js';
+import { getLocal, publishedReviews, loadSearchHistory, sinBloqueados } from '../data/store.js';
 import { categoriasDePlato } from '../data/categorias.js';
 import { registerActions } from '../ui/actions.js';
 import { emptyState } from '../ui/cards.js';
@@ -91,7 +91,7 @@ function preferencias() {
  */
 export function buildDiscoverFeed(now = Date.now()) {
     const pref = preferencias();
-    const fotos = publishedReviews()
+    const fotos = sinBloqueados(publishedReviews())
         .filter(r => r.usuario.id !== state.user?.id)
         .flatMap(r => (r.fotos || []).map(f => ({ foto: f, review: r })));
     const score = x => categoriasDePlato(x.foto.item).reduce((s, c) => s + (pref[c] || 0), 0) + Math.random() * 2;

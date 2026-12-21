@@ -12,7 +12,10 @@ import { isSponsored } from './sponsors.js';
 import { compressImage, verifyDishPhoto } from '../services/ai.js';
 import { leerDatosFoto, revisarDatosFoto, DIAS_VALIDOS } from '../services/foto-fecha.js';
 import { nuevoId } from '../utils/id.js';
+import { promoVigente, esDescuentoTarjeta } from '../utils/time.js';
 import { track } from '../services/analytics.js';
+import { remoto, mensajeError } from '../services/supabase.js';
+import { confirmarGuardado, borrarMiContenido } from '../data/remoto.js';
 
 export const PRECIOS_PERSONA = ['Menos de $5.000', '$5.000 – $10.000', '$10.000 – $15.000', '$15.000 – $25.000', 'Más de $25.000'];
 const MAX_FOTOS_PLATO = 4;
@@ -156,7 +159,8 @@ async function submitReview(event) {
     const previousLogros = computeLogros();
     const ahora = new Date();
     const hhmm = ahora.toTimeString().slice(0, 5);
-    const promoActiva = (local.promociones || []).some(p => (p.dias || []).includes(ahora.getDay()) && (!p.horaInicio || hhmm >= p.horaInicio) && (!p.horaFin || hhmm <= p.horaFin));
+    // Solo promos vigentes hoy (con fechas) y no los descuentos con tarjeta
+    const promoActiva = (local.promociones || []).some(p => promoVigente(p, ahora) && !esDescuentoTarjeta(p) && (p.dias || []).includes(ahora.getDay()) && (!p.horaInicio || hhmm >= p.horaInicio) && (!p.horaFin || hhmm <= p.horaFin));
     const review = {
         id: reviewId,
         usuario: { id: state.user.id, nombre: state.user.nombre, username: state.user.username, avatar: initials(state.user.nombre) },
@@ -182,6 +186,19 @@ async function submitReview(event) {
         db.moderation.unshift({ id: `mod-${Date.now()}`, tipo: 'foto', reviewId: review.id, motivo: pendientes[0], fecha: review.fecha });
     }
     persist();
+    if (remoto) {
+        // Se espera a que la reseña y sus fotos lleguen al servidor antes de decir "publicada".
+        // Si algo falla, se limpia lo que alcanzó a subir y el formulario queda abierto para reintentar.
+        submit.textContent = 'Publicando…';
+        const resultado = await confirmarGuardado();
+        if (!resultado.ok) {
+            db.moderation = db.moderation.filter(m => m.reviewId !== review.id);
+            borrarMiContenido('resena', review.id);
+            submit.disabled = false;
+            submit.textContent = 'Publicar reseña ⭐';
+            return showFormError(`No se pudo publicar: ${mensajeError(resultado.error)} Tus fotos siguen aquí: vuelve a intentarlo.`);
+        }
+    }
     track('resena_publicada', { localId: local.id, fotos: fotos.length, estado: review.estado });
 
     document.getElementById('reviewModal').remove();

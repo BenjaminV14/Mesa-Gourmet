@@ -5,6 +5,7 @@ import { esc, safeUrl } from '../../utils/html.js';
 import { timeAgo } from '../../utils/time.js';
 import { parseVideoUrl } from '../../features/videos.js';
 import { toast, emptyRow, statusPill } from '../ui.js';
+import { remoto, supabase, mensajeError } from '../../services/supabase.js';
 import { resolver, motivoRevision } from '../moderar.js';
 import { sugerencia, tipoCaso, nombreDecision } from '../manual.js';
 
@@ -41,6 +42,9 @@ export function renderModeracion() {
     const reportadas = db.reports.filter(rep => rep.tipo === 'resena' && rep.estado === 'abierto')
         .map(rep => ({ rep, r: db.reviews.find(r => String(r.id) === String(rep.reviewId)) })).filter(x => x.r);
     const videos = db.videos.filter(v => v.estado === 'pendiente');
+    const videosReportados = db.reports.filter(rep => rep.tipo === 'video' && rep.estado === 'abierto')
+        .map(rep => ({ rep, v: db.videos.find(x => x.id === rep.videoId) })).filter(x => x.v);
+    const perfilesReportados = db.reports.filter(rep => rep.tipo === 'usuario' && rep.estado === 'abierto');
 
     return `
         <h1 class="adm-title">Moderación</h1>
@@ -67,6 +71,40 @@ export function renderModeracion() {
             ${reportadas.length ? reportadas.map(({ rep, r }) => reviewBlock(r, `Reportada por ${rep.usuario?.nombre || 'un usuario'}`, `
                 <button class="adm-btn small" data-action="adm-report-dismiss" data-id="${esc(rep.id)}">Mantener reseña</button>
                 <button class="adm-btn small danger" data-action="adm-report-remove" data-id="${esc(rep.id)}">Ocultar reseña</button>`, tipoCaso('resena-reportada'))).join('') : emptyRow('Nada reportado.')}
+        </section>
+
+        <section class="adm-card">
+            <h2>Videos reportados (${videosReportados.length})</h2>
+            ${videosReportados.length ? videosReportados.map(({ rep, v }) => `
+                <article class="adm-mod-item"><div class="adm-mod-body">
+                    <p><b>${esc(v.autor)}</b> · ${esc(getLocal(v.localId)?.nombre || '')} · ${esc(timeAgo(v.fecha))}</p>
+                    <p>${statusPill(`Reportado por ${rep.usuario?.nombre || 'un usuario'}`, 'warn')}${pista(tipoCaso('video-reportado'))}</p>
+                    ${rep.detalle ? `<p class="adm-quote">"${esc(rep.detalle)}"</p>` : ''}
+                    ${v.portada ? `<img class="adm-video-thumb" src="${esc(safeUrl(v.portada))}" alt="Portada del video">` : ''}
+                    ${v.url ? `<p><a href="${esc(safeUrl(v.url))}" target="_blank" rel="noopener">Abrir video ↗</a></p>` : v.archivoUrl ? `<p><a href="${esc(safeUrl(v.archivoUrl))}" target="_blank" rel="noopener">Ver video ↗</a></p>` : ''}
+                    <div class="adm-row-actions">
+                        <button class="adm-btn small" data-action="adm-vrep-keep" data-id="${esc(rep.id)}">Mantener video</button>
+                        <button class="adm-btn small danger" data-action="adm-vrep-remove" data-id="${esc(rep.id)}">Quitar video</button>
+                    </div>
+                </div></article>`).join('') : emptyRow('Nada reportado.')}
+        </section>
+
+        <section class="adm-card">
+            <h2>Perfiles reportados (${perfilesReportados.length})</h2>
+            <p class="adm-help">Nombre, @usuario o foto ofensivos, cuentas falsas o acoso. Suspender impide que la cuenta publique, dé "me gusta" o siga a otros; su contenido ya publicado lo ocultas aparte.</p>
+            ${perfilesReportados.length ? perfilesReportados.map(rep => {
+                const p = rep.reportado || (db.usuarios || []).find(u => u.id === rep.reportadoId) || {};
+                return `
+                <article class="adm-mod-item"><div class="adm-mod-body">
+                    <p><b>${esc(p.nombre || 'Usuario')}</b>${p.username ? ` · @${esc(p.username)}` : ''} · ${esc(timeAgo(rep.fecha))}</p>
+                    <p>${statusPill(`Reportado por ${rep.usuario?.nombre || 'un usuario'}`, 'warn')}</p>
+                    ${rep.detalle ? `<p class="adm-quote">"${esc(rep.detalle)}"</p>` : ''}
+                    <div class="adm-row-actions">
+                        <button class="adm-btn small" data-action="adm-urep-keep" data-id="${esc(rep.id)}">No hacer nada</button>
+                        <button class="adm-btn small danger" data-action="adm-urep-suspend" data-id="${esc(rep.id)}">Suspender la cuenta</button>
+                    </div>
+                </div></article>`;
+            }).join('') : emptyRow('Nada reportado.')}
         </section>
 
         <section class="adm-card">
@@ -106,6 +144,18 @@ registerActions({
     'adm-photo-remove': el => done(resolver('foto', el.dataset.id, 'quitar')),
     'adm-report-dismiss': el => done(resolver('resena-reportada', el.dataset.id, 'mantener')),
     'adm-report-remove': el => done(resolver('resena-reportada', el.dataset.id, 'ocultar')),
+    'adm-vrep-keep': el => done(resolver('video-reportado', el.dataset.id, 'mantener')),
+    'adm-vrep-remove': el => done(resolver('video-reportado', el.dataset.id, 'quitar')),
+    'adm-urep-keep': el => done(resolver('perfil-reportado', el.dataset.id, 'mantener')),
+    'adm-urep-suspend': async el => {
+        const rep = db.reports.find(r => r.id === el.dataset.id);
+        if (!rep?.reportadoId) return;
+        if (remoto) {
+            const { error } = await supabase.from('perfiles').update({ bloqueado: true }).eq('id', rep.reportadoId);
+            if (error) return toast(`No se pudo suspender: ${mensajeError(error)}`, 'error');
+        }
+        done(resolver('perfil-reportado', el.dataset.id, 'suspender'));
+    },
     'adm-video-approve': el => done(resolver('video', el.dataset.id, 'publicar')),
     'adm-video-reject': el => done(resolver('video', el.dataset.id, 'rechazar'))
 });

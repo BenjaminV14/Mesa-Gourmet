@@ -34,6 +34,12 @@ export function casosPendientes() {
         if (!r) return;
         casos.push({ base: 'resena-reportada', tipo: tipoCaso('resena-reportada'), id: rep.id, detalle: '', descripcion: `Reseña de ${r.usuario.nombre} reportada${rep.detalle ? `: "${rep.detalle}"` : ''}` });
     });
+    db.reports.filter(rep => rep.tipo === 'video' && rep.estado === 'abierto').forEach(rep => {
+        const v = db.videos.find(x => x.id === rep.videoId);
+        if (!v) return;
+        casos.push({ base: 'video-reportado', tipo: tipoCaso('video-reportado'), id: rep.id, detalle: '', descripcion: `Video de ${v.autor} reportado${rep.detalle ? `: "${rep.detalle}"` : ''}` });
+    });
+    // Los perfiles reportados no se resuelven solos: suspender una cuenta siempre lo decide una persona
     db.videos.filter(v => v.estado === 'pendiente').forEach(v => {
         const origen = v.archivoId ? 'subido desde la app' : v.plataforma;
         casos.push({ base: 'video', tipo: tipoCaso('video', origen), id: v.id, detalle: origen, descripcion: `Video de ${v.autor} en ${getLocal(v.localId)?.nombre || '¿?'}` });
@@ -73,6 +79,20 @@ export function resolver(base, id, decision, { anotar = true, guardar = true } =
         rep.estado = 'resuelto';
         caso = rep.detalle || '';
         msg = decision === 'ocultar' ? 'Reseña ocultada' : 'Reporte descartado';
+    } else if (base === 'video-reportado') {
+        const rep = db.reports.find(r => r.id === id);
+        if (!rep) return '';
+        if (decision === 'quitar') { const v = db.videos.find(x => x.id === rep.videoId); if (v) v.estado = 'rechazado'; }
+        rep.estado = 'resuelto';
+        caso = rep.detalle || '';
+        msg = decision === 'quitar' ? 'Video quitado' : 'Reporte descartado';
+    } else if (base === 'perfil-reportado') {
+        // La suspensión de la cuenta la hace la vista de Moderación (necesita el servidor); aquí se cierra el reporte
+        const rep = db.reports.find(r => r.id === id);
+        if (!rep) return '';
+        rep.estado = 'resuelto';
+        caso = rep.detalle || '';
+        msg = decision === 'suspender' ? 'Cuenta suspendida' : 'Reporte descartado';
     } else if (base === 'video') {
         const v = db.videos.find(x => x.id === id);
         if (!v) return '';

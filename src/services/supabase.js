@@ -34,9 +34,20 @@ const ERRORES = [
     [/failed to fetch|network/i, 'No hay conexión con el servidor. Revisa tu internet.']
 ];
 
+// En el panel de administración se muestra el detalle técnico (sirve para encontrar el problema)
+let conDetalle = false;
+export function mostrarDetalleDeErrores() { conDetalle = true; }
+
+// Mensajes escritos por Mesa Gourmet en las reglas de la base de datos (en español): se muestran tal cual
+const PROPIO = /^(Debes|Demasiad|La foto|Llegaste|Una cuenta|Ya |Este local|No tienes permiso|Solo el administrador)/;
+
 export function mensajeError(error) {
     const texto = String(error?.message || error || '');
-    return ERRORES.find(([re]) => re.test(texto))?.[1] || `No se pudo completar: ${texto.slice(0, 120)}`;
+    const conocido = ERRORES.find(([re]) => re.test(texto))?.[1];
+    if (conocido) return conocido;
+    if (PROPIO.test(texto)) return texto.slice(0, 160);
+    // A los usuarios no se les muestran nombres de tablas ni reglas internas
+    return conDetalle ? `No se pudo completar: ${texto.slice(0, 160)}` : 'No se pudo completar. Inténtalo de nuevo en un momento.';
 }
 
 /** ¿Está activado el ingreso con Google en Supabase? (si no, se avisa en vez de mostrar una página de error) */

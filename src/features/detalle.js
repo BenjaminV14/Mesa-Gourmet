@@ -1,6 +1,6 @@
 // Ficha de un local: Info, Carta, Reseñas y Eventos y promociones (esta última solo para cuentas registradas)
 import { state, isLoggedIn } from '../state.js';
-import { getLocal, addReport, saveSession } from '../data/store.js';
+import { getLocal, addReport, saveSession, sinBloqueados } from '../data/store.js';
 import { vipsDeLocal, notas30, notasHistoricas, cartaLocal, DIETAS, dietaLocal, dietasPlato, distincionesActuales, distincionesHistoricas, reviewsPublicadasDe } from '../data/metrics.js';
 import { registerActions } from '../ui/actions.js';
 import { openSheet, closeSheet, showToast } from '../ui/feedback.js';
@@ -270,7 +270,7 @@ function renderMenu(local) {
 // Las reseñas con fotos se muestran antes que las sin fotos.
 
 function renderResenas(local) {
-    const reviews = reviewsPublicadasDe(local.id)
+    const reviews = sinBloqueados(reviewsPublicadasDe(local.id))
         .sort((a, b) => ((b.fotos || []).length > 0) - ((a.fotos || []).length > 0) || new Date(b.fecha) - new Date(a.fecha));
     return `
         <div class="section-head">

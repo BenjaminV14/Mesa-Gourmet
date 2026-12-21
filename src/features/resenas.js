@@ -1,7 +1,7 @@
 // Pestaña Reseñas: dos paneles que se deslizan (Reseñas | Videos).
 // Las reseñas con fotos van primero; cada 3 reseñas aparece un video. Se actualiza sola cuando llegan reseñas nuevas.
 import { state, isLoggedIn } from '../state.js';
-import { publishedReviews, approvedVideos } from '../data/store.js';
+import { publishedReviews, approvedVideos, sinBloqueados } from '../data/store.js';
 import { registerActions } from '../ui/actions.js';
 import { emptyState } from '../ui/cards.js';
 import { localPicker, mountPicker } from '../ui/local-picker.js';
@@ -15,7 +15,7 @@ let filtro = 'todas';   // 'todas' | 'siguiendo'
 let vistos = 0;
 
 function ordenadas() {
-    let reviews = publishedReviews();
+    let reviews = sinBloqueados(publishedReviews());
     if (filtro === 'siguiendo' && isLoggedIn()) reviews = reviews.filter(r => state.user.siguiendo.includes(r.usuario.id));
     const conFoto = r => ((r.fotos || []).length > 0 ? 1 : 0);
     return reviews.sort((a, b) => conFoto(b) - conFoto(a) || new Date(b.fecha) - new Date(a.fecha));
@@ -41,7 +41,7 @@ export function renderResenas(pane = 'resenas', videoId = null) {
 
 function renderReviewsPane() {
     const reviews = ordenadas();
-    const videos = approvedVideos();
+    const videos = sinBloqueados(approvedVideos());
     vistos = publishedReviews().length;
     let html = `
         <div class="section-head">
@@ -120,6 +120,11 @@ function onDataChanged() {
     }
 }
 window.addEventListener('mg:data-changed', onDataChanged);
+// Al bloquear a alguien o borrar un video propio, el feed de videos se vuelve a armar
+window.addEventListener('mg:videos-cambiaron', () => {
+    const pane = document.getElementById('videosPane');
+    if (pane && currentPane === 'videos') renderVideoFeed(pane);
+});
 
 export function refreshResenas() {
     const pane = document.getElementById('resenasPane');

@@ -105,7 +105,6 @@ export function formatFechaEvento(iso) {
     return `${dia} ${fecha} · ${hora} h`;
 }
 
-/** ¿La promoción está vigente hoy? (sin fechas = siempre; con "hasta" pasada desaparece sola) */
 /** "18:00–21:00 h", o "todo el día" si la promoción no tiene horario (los descuentos con tarjeta) */
 export function horarioPromo(p) {
     if (!p.horaInicio && !p.horaFin) return 'todo el día';
@@ -130,6 +129,7 @@ export function horarioOrdenado(horarios = {}) {
     return Object.fromEntries([...SEMANA_DESDE_LUNES.filter(d => d in horarios), ...extras].map(d => [d, horarios[d]]));
 }
 
+/** ¿La promoción está vigente hoy? (sin fechas = siempre; con "hasta" pasada desaparece sola) */
 export function promoVigente(p, hoy = new Date()) {
     const dia = `${hoy.getFullYear()}-${String(hoy.getMonth() + 1).padStart(2, '0')}-${String(hoy.getDate()).padStart(2, '0')}`;
     return (!p.desde || p.desde <= dia) && (!p.hasta || p.hasta >= dia);
