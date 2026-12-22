@@ -3,15 +3,16 @@
 // (la URL que piden Google Play y App Store).
 //
 // ⚠️ ANTES DEL LANZAMIENTO:
-//   1. Completa RESPONSABLE (nombre o razón social, RUT, domicilio y correo de contacto).
+//   1. RESPONSABLE completado el 22-dic-2026 (persona natural).
 //   2. Haz revisar estos textos por un abogado (ver docs/LEGAL.md).
 //   3. Si cambias algo importante, sube VERSION y la fecha, y avisa en la app.
 
 export const RESPONSABLE = {
-    nombre: '',          // Ej: 'Benjamín Vergara' o la razón social si creas una empresa
-    rut: '',             // Ej: '12.345.678-9'
-    domicilio: '',       // Ej: 'Talca, Región del Maule, Chile'
-    correo: ''           // Ej: 'privacidad@mesagourmet.cl' (recibe solicitudes de datos y reclamos)
+    // Persona natural mientras no exista empresa; si creas una SpA, se cambia por la razón social y su RUT
+    nombre: 'Benjamín Ignacio Vergara Rojas',
+    rut: '20.071.167-K',
+    domicilio: '21 Norte, Avenida Lircay 1580, Talca, Región del Maule, Chile',
+    correo: 'mesagourmet.cl@gmail.com'   // recibe solicitudes de datos, reclamos y soporte
 };
 
 export const VERSION = '1.0';

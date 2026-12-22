@@ -22,4 +22,4 @@ Para cambiar el isotipo (grosor de las líneas, tamaño de las estrellas) se edi
 `python3 scripts/generar-isotipo.py`: rehace los SVG y todos los PNG de aquí y de `public/icons/`. Después hay que subir
 `CACHE` en `public/sw.js` para que los celulares que ya instalaron la app tomen el ícono nuevo.
 
-Pendiente: `play-store-grafico-1024x500.png` todavía tiene la mesa anterior.
+`play-store-grafico-1024x500.png` se rehízo el 22-dic-2026 con la mesa nueva (fuentes Playfair Display y Outfit, las de la app).
