@@ -55,11 +55,9 @@ jobs:
         env:
           SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
         run: |
+          # --yes: la CLI nueva pide confirmar y aquí no hay nadie que responda
           for f in verificar-foto analizar-carta leer-carta; do
-            supabase functions deploy "$f" --project-ref "$PROYECTO" --use-api
+            supabase functions deploy "$f" --project-ref "$PROYECTO" --use-api --yes
           done
-          # La programación mensual la llama sin sesión (ver el comentario de la función)
-          supabase functions deploy enviar-top50 --project-ref "$PROYECTO" --use-api --no-verify-jwt
-          # El envío del Top 50 lo llama la programación mensual sin clave: la función solo envía meses
-          # ya cerrados y nunca dos veces al mismo local (ver supabase/functions/enviar-top50)
-          supabase functions deploy enviar-top50 --project-ref "$PROYECTO" --use-api --no-verify-jwt
+          # enviar-top50 (correo mensual a los locales) queda fuera hasta tener Resend con dominio propio:
+          # se publica a mano cuando esté listo (ver docs/SUPABASE.md)
