@@ -39,7 +39,7 @@ jobs:
           # Clave de sitio de Cloudflare Turnstile (pública). Se guarda en GitHub > Settings > Secrets and variables >
           # Actions > pestaña "Variables" con el nombre TURNSTILE_SITE_KEY. Sin ella la app funciona sin captcha.
           VITE_TURNSTILE_SITE_KEY: ${{ vars.TURNSTILE_SITE_KEY }}
-      - uses: actions/configure-pages@v5
+      - uses: actions/configure-pages@v6
       - uses: actions/upload-pages-artifact@v3
         with:
           path: dist
