@@ -153,6 +153,7 @@ Se ejecutan **una sola vez, en orden**, en **SQL Editor → New query → pegar 
 7. `supabase/actualizacion-8-tiendas.sql`: lo que piden Google Play y App Store: bloquear usuarios, reportar videos y perfiles, y permiso para que cada persona vea (y así pueda borrar) sus propios archivos al eliminar una reseña o su cuenta. Se puede ejecutar más de una vez.
 8. `supabase/actualizacion-9-visitas-y-resenas.sql`: toda reseña entra en revisión (la IA publica sola las claras y aprende de tus decisiones), elecciones de platos y plato más pedido del mes, métricas de visita/invitación/recomendación, y locales, cartas, eventos y promociones en tiempo real (lo que cambias en el panel aparece solo en la app abierta). Se puede ejecutar más de una vez.
 9. `supabase/actualizacion-10-vacaciones.sql`: vacaciones de cada local (desde, hasta y nota), que se anotan en Panel → Locales → 🏖️ Vacaciones. Se puede ejecutar más de una vez.
+10. `supabase/actualizacion-11-panel-2fa.sql`: el administrador necesita el código de seguridad (2FA). **Ejecutar solo después de activarlo en el panel.**
 
 Ambas se pueden volver a ejecutar sin romper nada (usan `if not exists` / `create or replace`).
 

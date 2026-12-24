@@ -207,14 +207,21 @@ Deno.serve(async (req) => {
   if (resena.usuario_id !== auth.user.id) {
     const { data: perfil } = await admin.from("perfiles").select("rol").eq("id", auth.user.id).maybeSingle();
     if (perfil?.rol !== "admin") return json({ error: "Reseña no encontrada" }, 404);
+  } else if (Date.now() - new Date(resena.creado_at).getTime() > 24 * 3600 * 1000) {
+    // El autor solo puede pedir la revisión el mismo día: evita que alguien gaste la IA llamando una y otra vez
+    return json({ error: "Esta reseña ya no espera revisión automática" }, 409);
   }
 
   // 3. Fotos de la reseña que aún no están verificadas, y el comentario si nadie lo ha revisado
-  const { data: fotos } = await admin
+  const { data: sinVerificar } = await admin
     .from("resena_fotos")
     .select("id, plato, path")
     .eq("resena_id", resena.id)
     .eq("verificada", false);
+  // Cada foto pasa por la IA una sola vez: las que ya quedaron en Moderación las decide una persona
+  const { data: enModeracion } = await admin.from("moderacion").select("foto_id").eq("resena_id", resena.id);
+  const yaRevisadas = new Set((enModeracion || []).map((m) => m.foto_id).filter(Boolean));
+  const fotos = (sinVerificar || []).filter((f) => !yaRevisadas.has(f.id));
   // comentario_revisado existe desde actualizacion-6.sql; antes de eso el comentario no se revisa (así no se repite el costo)
   const revisarTexto = resena.comentario_revisado === false;
   if (!fotos?.length && !revisarTexto) return json({ error: "La reseña no tiene nada esperando revisión" }, 409);
