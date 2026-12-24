@@ -107,6 +107,17 @@ async function leer(archivos: Archivo[]): Promise<Plato[]> {
   return platos.filter((p) => p.nombre?.trim() && Number.isFinite(p.precio) && p.precio > 0);
 }
 
+
+// Nivel de la sesión según el token (ya validado con getUser): "aal2" = pasó el código de seguridad
+function nivelSesion(token: string): string {
+  try {
+    const payload = JSON.parse(atob(token.split(".")[1].replace(/-/g, "+").replace(/_/g, "/")));
+    return payload.aal || "aal1";
+  } catch {
+    return "aal1";
+  }
+}
+
 Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: CORS_HEADERS });
   if (req.method !== "POST") return json({ error: "Método no permitido" }, 405);
@@ -118,6 +129,8 @@ Deno.serve(async (req) => {
   if (authError || !auth.user) return json({ error: "Sesión no válida" }, 401);
   const { data: perfil } = await admin.from("perfiles").select("rol").eq("id", auth.user.id).maybeSingle();
   if (perfil?.rol !== "admin") return json({ error: "Solo el administrador puede leer cartas" }, 403);
+  // Con la actualización 11, lo de administrador exige el código de seguridad (igual que en la base de datos)
+  if (nivelSesion(token) !== "aal2") return json({ error: "Entra al panel con tu código de seguridad para leer cartas" }, 403);
 
   let archivos: Archivo[];
   try {

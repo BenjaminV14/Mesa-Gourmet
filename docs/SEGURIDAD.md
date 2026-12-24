@@ -88,3 +88,13 @@ Cada riesgo con su protección y el estado actual. **Demo** = funciona hoy en el
 - **Dependabot** avisa cada semana si una librería tiene fallas conocidas. Queda una falla leve en `@supabase/auth-js`
   que afecta solo a funciones de administrador del servidor, que la app no usa.
 - Páginas públicas para las tiendas: `soporte.html` y `eliminar-cuenta.html`.
+
+## Protecciones agregadas el 24 de diciembre de 2026
+
+- **Código de seguridad para el panel (2FA):** después de la contraseña, el panel pide el código de 6 dígitos de una
+  app autenticadora. La primera vez muestra el QR para activarlo. `actualizacion-11-panel-2fa.sql` hace que la base de
+  datos también lo exija (`es_admin()` requiere sesión `aal2`), y las funciones de cartas lo comprueban.
+  Ejecutar la actualización 11 **solo después** de activar el código en el panel.
+- **La IA de fotos no se puede gastar a propósito:** cada foto pasa por la IA una sola vez y el autor solo puede pedir
+  la revisión el mismo día de la reseña.
+- **CodeQL:** GitHub revisa el código en cada cambio y cada lunes (`.github/workflows/codeql.yml`).

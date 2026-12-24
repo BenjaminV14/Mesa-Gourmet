@@ -69,6 +69,10 @@ async function verificar(session) {
             <code>update public.perfiles set rol = 'admin' where id = (select id from auth.users where email = '${esc(usuario.email)}');</code><br>
             Luego recarga esta página. <button type="button" class="adm-link" data-action="adm-logout">Cerrar sesión</button>`);
     }
+    // Segundo paso obligatorio para el panel: código de 6 dígitos de una app autenticadora.
+    // Así, aunque alguien robe la contraseña, no puede entrar al panel ni cambiar datos
+    // (actualizacion-11 hace que la base de datos exija este segundo paso para todo lo de administrador).
+    if (!await segundoPasoListo()) return;
     document.getElementById('admMain').innerHTML = '<p class="adm-help">Cargando datos…</p>';
     await cargarTodo({ admin: true });
     // Respaldo por si el servidor no cerró el mes pasado
@@ -79,6 +83,93 @@ async function verificar(session) {
         <button type="button" class="adm-link" data-action="adm-logout">Cerrar sesión</button>`;
     escucharCambios(null, { catalogo: false });
     alEntrar();
+}
+
+// =================== SEGUNDO PASO (código de la app autenticadora) ===================
+
+
+/** true si la sesión ya pasó el segundo paso; si no, muestra la pantalla que corresponde y devuelve false */
+async function segundoPasoListo() {
+    const { data: nivel, error } = await supabase.auth.mfa.getAuthenticatorAssuranceLevel();
+    if (error) { pantallaIngreso(esc(mensajeError(error))); return false; }
+    if (nivel.currentLevel === 'aal2') return true;
+    const { data: factores } = await supabase.auth.mfa.listFactors();
+    const listo = (factores?.totp || []).find(f => f.status === 'verified');
+    if (listo) pantallaCodigo(listo.id);
+    else await pantallaActivar();
+    return false;
+}
+
+function pantallaCodigo(factorId, mensaje = '') {
+    document.getElementById('admNav').innerHTML = '';
+    document.getElementById('admMain').innerHTML = `
+        <section class="adm-card adm-login">
+            <h1 class="adm-title">Código de seguridad</h1>
+            <p class="adm-help">Abre tu app autenticadora (Google Authenticator, Microsoft Authenticator u otra) y escribe el código de 6 dígitos de <b>Mesa Gourmet</b>.</p>
+            <form id="admCodigoForm" class="adm-form" novalidate>
+                <label class="adm-field full" for="admCodigo"><span>Código</span>
+                    <input id="admCodigo" inputmode="numeric" autocomplete="one-time-code" maxlength="6" pattern="[0-9]{6}" required></label>
+                ${mensaje ? `<p class="adm-error">${mensaje}</p>` : ''}
+                <div class="adm-form-actions">
+                    <button type="button" class="adm-btn ghost" data-action="adm-logout">Cerrar sesión</button>
+                    <button type="submit" class="adm-btn primary">Entrar</button>
+                </div>
+            </form>
+        </section>`;
+    document.getElementById('admCodigo').focus();
+    document.getElementById('admCodigoForm').addEventListener('submit', async e => {
+        e.preventDefault();
+        const code = document.getElementById('admCodigo').value.replace(/\D/g, '');
+        const { error } = await supabase.auth.mfa.challengeAndVerify({ factorId, code });
+        if (error) return pantallaCodigo(factorId, 'Código incorrecto o vencido. Espera el siguiente y vuelve a intentarlo.');
+        const { data: { session } } = await supabase.auth.getSession();
+        await verificar(session);
+    });
+}
+
+async function pantallaActivar(mensaje = '') {
+    // Borra intentos anteriores que quedaron a medias
+    const { data: factores } = await supabase.auth.mfa.listFactors();
+    for (const f of (factores?.all || []).filter(f => f.status !== 'verified')) await supabase.auth.mfa.unenroll({ factorId: f.id });
+    const { data, error } = await supabase.auth.mfa.enroll({ factorType: 'totp', friendlyName: 'Panel Mesa Gourmet', issuer: 'Mesa Gourmet' });
+    if (error) return pantallaIngreso(esc(mensajeError(error)));
+    const factorId = data.id;
+    document.getElementById('admNav').innerHTML = '';
+    document.getElementById('admMain').innerHTML = `
+        <section class="adm-card adm-login">
+            <h1 class="adm-title">Activa el código de seguridad</h1>
+            <p class="adm-help">Para proteger el panel, además de la contraseña se pedirá un código que cambia cada 30 segundos. Se configura una sola vez:</p>
+            <ol class="adm-help">
+                <li>Instala en tu celular <b>Google Authenticator</b> (o Microsoft Authenticator).</li>
+                <li>Toca <b>+</b> y escanea este código QR.</li>
+                <li>Escribe abajo los 6 dígitos que aparecen.</li>
+            </ol>
+            <img class="adm-qr" src="${esc(data.totp.qr_code)}" alt="Código QR para la app autenticadora" width="200" height="200">
+            <p class="adm-help">¿No puedes escanear? Ingresa esta clave a mano: <code class="adm-secreto">${esc(data.totp.secret)}</code></p>
+            <form id="admActivarForm" class="adm-form" novalidate>
+                <label class="adm-field full" for="admCodigoNuevo"><span>Código de 6 dígitos</span>
+                    <input id="admCodigoNuevo" inputmode="numeric" autocomplete="one-time-code" maxlength="6" required></label>
+                ${mensaje ? `<p class="adm-error">${mensaje}</p>` : ''}
+                <div class="adm-form-actions">
+                    <button type="button" class="adm-btn ghost" data-action="adm-logout">Cerrar sesión</button>
+                    <button type="submit" class="adm-btn primary">Activar y entrar</button>
+                </div>
+            </form>
+        </section>`;
+    document.getElementById('admActivarForm').addEventListener('submit', async e => {
+        e.preventDefault();
+        const code = document.getElementById('admCodigoNuevo').value.replace(/\D/g, '');
+        const { error: errVerificar } = await supabase.auth.mfa.challengeAndVerify({ factorId, code });
+        if (errVerificar) {
+            const err = document.querySelector('#admActivarForm .adm-error') || Object.assign(document.createElement('p'), { className: 'adm-error' });
+            err.textContent = 'Código incorrecto. Revisa que la hora del celular esté bien y prueba con el siguiente código.';
+            document.querySelector('#admActivarForm .adm-form-actions').before(err);
+            return;
+        }
+        toast('Código de seguridad activado');
+        const { data: { session } } = await supabase.auth.getSession();
+        await verificar(session);
+    });
 }
 
 export async function iniciarAdminEnLinea(render) {
