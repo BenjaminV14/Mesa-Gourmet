@@ -385,12 +385,19 @@ function tomarFoto() {
 }
 
 // Inserta una fila con columnas nuevas (actualizacion-7-seguridad.sql); si la base aún no las tiene, la inserta sin ellas
+// (primero quita solo la columna que falta, para no perder las demás; si no se sabe cuál es, las quita todas)
 async function insertarConNuevas(tabla, fila, nuevas) {
-    const { error } = await supabase.from(tabla).insert({ ...fila, ...nuevas });
-    if (!error) return;
-    if (!/column|schema cache|PGRST204/i.test(`${error.code} ${error.message}`)) throw error;
-    const { error: e2 } = await supabase.from(tabla).insert(fila);
-    if (e2) throw e2;
+    let extra = { ...nuevas };
+    for (let intento = 0; intento <= Object.keys(nuevas).length; intento++) {
+        const { error } = await supabase.from(tabla).insert({ ...fila, ...extra });
+        if (!error) return;
+        const texto = `${error.code} ${error.message}`;
+        if (!/column|schema cache|PGRST204/i.test(texto)) throw error;
+        const falta = Object.keys(extra).find(c => texto.includes(`'${c}'`) || texto.includes(`.${c}`) || texto.includes(` ${c} `));
+        if (falta) delete extra[falta];
+        else extra = {};
+    }
+    throw new Error(`No se pudo guardar en ${tabla}`);
 }
 
 async function subirResena(r, uid) {
@@ -403,7 +410,7 @@ async function subirResena(r, uid) {
         if (!ES_UUID.test(f.id)) continue;
         const path = f.url?.startsWith('data:') ? await subirImagen(FOTOS, `${uid}/${r.id}/${f.id}.jpg`, f.url) : f.path;
         if (!path) continue;
-        await insertarConNuevas('resena_fotos', { id: f.id, resena_id: r.id, usuario_id: uid, plato: f.item, path }, { tomada_at: f.tomada || null });
+        await insertarConNuevas('resena_fotos', { id: f.id, resena_id: r.id, usuario_id: uid, plato: f.item, path }, { tomada_at: f.tomada || null, huella: f.huella || null });
         f.path = path;
         f.url = urlPublica(FOTOS, path);
         f.verificada = false;

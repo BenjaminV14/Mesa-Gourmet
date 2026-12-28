@@ -66,6 +66,9 @@ type ImageMediaType = "image/jpeg" | "image/png" | "image/webp";
 const FALLBACK: Verdict = { estado: "revision", motivo: "No pudimos revisar la foto automáticamente; la verá un moderador." };
 
 const anthropic = new Anthropic(); // lee ANTHROPIC_API_KEY del entorno
+// Modelo para revisar fotos y comentarios: Haiku 5.5 es ~40 veces más barato que Opus y basta para
+// esta clasificación simple. Se puede cambiar sin tocar el código con el secreto CLAUDE_MODELO en Supabase.
+const MODELO = Deno.env.get("CLAUDE_MODELO") || "claude-haiku-5-5";
 // SUPABASE_URL y SUPABASE_SERVICE_ROLE_KEY los entrega Supabase automáticamente a las funciones
 const admin = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!);
 
@@ -107,7 +110,7 @@ let criterio = "";
 async function askClaude(data: string, mediaType: ImageMediaType, dish: string): Promise<Verdict> {
   try {
     const response = await anthropic.beta.messages.create({
-      model: "claude-opus-5-5",
+      model: MODELO,
       max_tokens: 1024,
       // Si los filtros de seguridad del modelo rechazan la solicitud, se reintenta en otro modelo
       betas: ["server-side-fallback-2026-07-01"],
@@ -146,7 +149,7 @@ async function askClaude(data: string, mediaType: ImageMediaType, dish: string):
 async function revisarComentario(comentario: string): Promise<{ estado: "ok" | "revision"; motivo: string }> {
   try {
     const response = await anthropic.beta.messages.create({
-      model: "claude-opus-5-5",
+      model: MODELO,
       max_tokens: 1024,
       betas: ["server-side-fallback-2026-07-01"],
       fallbacks: "default",
@@ -238,7 +241,11 @@ Deno.serve(async (req) => {
   // 4. Verificar cada foto con IA (de a 4 a la vez) y aplicar el resultado
   criterio = await criterioDelAdministrador().catch(() => "");
   const revisar = async (foto: Foto) => {
-    const verdict = await verificarFoto(foto);
+    // Antes de gastar la IA: ¿es una foto copiada de otra reseña? (actualizacion-12-fotos-repetidas.sql)
+    const { data: repetida } = await admin.rpc("foto_repetida", { p_foto: foto.id });
+    const verdict: Verdict = typeof repetida === "string" && repetida
+      ? { estado: "revision", motivo: repetida }
+      : await verificarFoto(foto);
     if (verdict.estado === "aprobada") {
       await admin.from("resena_fotos").update({ verificada: true }).eq("id", foto.id);
     } else {
