@@ -1,6 +1,7 @@
 // Ajustar la foto de perfil: se arrastra para moverla y se acerca o aleja con − / + (o la barra).
 // Lo que queda dentro del círculo se guarda como una foto cuadrada de 320 px.
 import { registerActions } from './actions.js';
+import { canvasAImagen } from '../services/ai.js';
 
 const TAMANO = 220;   // círculo en pantalla
 const SALIDA = 320;   // foto guardada
@@ -81,7 +82,7 @@ export function fotoRecortada() {
     const canvas = document.createElement('canvas');
     canvas.width = canvas.height = SALIDA;
     canvas.getContext('2d').drawImage(estado.img, ((TAMANO - w) / 2 + estado.x) * k, ((TAMANO - h) / 2 + estado.y) * k, w * k, h * k);
-    return canvas.toDataURL('image/jpeg', 0.85);
+    return canvasAImagen(canvas, 0.85);
 }
 
 export function cerrarRecorte() {

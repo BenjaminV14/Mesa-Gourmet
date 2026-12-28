@@ -265,6 +265,9 @@ function filaDePerfil(u) {
     };
 }
 
+// Extensión del archivo según el tipo de imagen (las fotos nuevas son WebP; las antiguas, JPEG)
+const extension = dataUrl => /^data:image\/webp/.test(dataUrl) ? 'webp' : /^data:image\/png/.test(dataUrl) ? 'png' : 'jpg';
+
 async function subirImagen(bucket, path, dataUrl) {
     const blob = await (await fetch(dataUrl)).blob();
     // Sin "upsert": reemplazar un archivo exige permisos de lectura y edición que nadie tiene en el bucket,
@@ -282,7 +285,7 @@ async function sincronizarUsuario(u) {
     if (!u || !fotoUsuario || !state.user || u.id !== state.user.id) return;
     const uid = u.id;
     if (u.avatarUrl?.startsWith('data:')) {
-        const path = await subirImagen(FOTOS, `${uid}/avatar-${Date.now()}.jpg`, u.avatarUrl);
+        const path = await subirImagen(FOTOS, `${uid}/avatar-${Date.now()}.${extension(u.avatarUrl)}`, u.avatarUrl);
         u.avatarUrl = urlPublica(FOTOS, path);
         db.reviews.filter(r => r.usuario.id === uid).forEach(r => { r.usuario.avatarUrl = u.avatarUrl; });
     }
@@ -401,7 +404,7 @@ async function subirResena(r, uid) {
     }, { motivo_revision: r.motivoRevision || null });
     for (const f of r.fotos || []) {
         if (!ES_UUID.test(f.id)) continue;
-        const path = f.url?.startsWith('data:') ? await subirImagen(FOTOS, `${uid}/${r.id}/${f.id}.jpg`, f.url) : f.path;
+        const path = f.url?.startsWith('data:') ? await subirImagen(FOTOS, `${uid}/${r.id}/${f.id}.${extension(f.url)}`, f.url) : f.path;
         if (!path) continue;
         await insertarConNuevas('resena_fotos', { id: f.id, resena_id: r.id, usuario_id: uid, plato: f.item, path }, { tomada_at: f.tomada || null });
         f.path = path;
@@ -424,7 +427,7 @@ async function subirVideo(v, uid) {
             if (error) throw error;
         }
     }
-    if (v.portada?.startsWith('data:')) portada = await subirImagen(VIDEOS, `${uid}/${v.id}-portada.jpg`, v.portada);
+    if (v.portada?.startsWith('data:')) portada = await subirImagen(VIDEOS, `${uid}/${v.id}-portada.${extension(v.portada)}`, v.portada);
     const { error } = await supabase.from('videos').insert({
         id: v.id, usuario_id: uid, local_id: v.localId, plataforma: archivo ? 'archivo' : v.plataforma,
         url: archivo ? null : v.url || null, archivo_path: archivo, portada_path: portada,
@@ -491,7 +494,7 @@ async function sincronizarDatos() {
             const id = l.id;
             if (l.imagen?.startsWith('data:')) {
                 // Logo subido desde el panel: se guarda como archivo y la ficha queda con su dirección
-                const path = await subirImagen(FOTOS, `${uid}/locales/${id}-${Date.now()}.jpg`, l.imagen);
+                const path = await subirImagen(FOTOS, `${uid}/locales/${id}-${Date.now()}.${extension(l.imagen)}`, l.imagen);
                 l.imagen = urlPublica(FOTOS, path);
                 ahora.locales.set(id, JSON.stringify(filaDeLocal(l)));
             }
