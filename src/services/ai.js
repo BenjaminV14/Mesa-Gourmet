@@ -47,7 +47,16 @@ export async function moderateVideoFrames(frames) {
     }
 }
 
-// Reduce la foto antes de subirla (máx. 1024 px, JPEG) para ahorrar datos y almacenamiento
+/**
+ * Convierte un canvas en imagen WebP (pesa ~25-35% menos que JPEG con la misma calidad).
+ * Si el navegador no sabe crear WebP (Safari antiguo devuelve PNG), se usa JPEG.
+ */
+export function canvasAImagen(canvas, quality = 0.72) {
+    const webp = canvas.toDataURL('image/webp', quality);
+    return webp.startsWith('data:image/webp') ? webp : canvas.toDataURL('image/jpeg', quality);
+}
+
+// Reduce la foto antes de subirla (máx. 900 px, WebP o JPEG) para ahorrar datos y almacenamiento
 export function compressImage(file, maxSize = 900, quality = 0.72) {
     return new Promise((resolve, reject) => {
         if (!file.type.startsWith('image/')) return reject(new Error('El archivo no es una imagen.'));
@@ -62,7 +71,7 @@ export function compressImage(file, maxSize = 900, quality = 0.72) {
                 canvas.width = Math.round(img.width * scale);
                 canvas.height = Math.round(img.height * scale);
                 canvas.getContext('2d').drawImage(img, 0, 0, canvas.width, canvas.height);
-                resolve(canvas.toDataURL('image/jpeg', quality));
+                resolve(canvasAImagen(canvas, quality));
             };
             img.src = reader.result;
         };
