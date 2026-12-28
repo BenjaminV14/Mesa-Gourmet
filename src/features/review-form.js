@@ -10,6 +10,7 @@ import { requireAccount } from './auth.js';
 import { userReviews, checkLevelUp, computeLogros } from './gamification.js';
 import { isSponsored } from './sponsors.js';
 import { compressImage, verifyDishPhoto } from '../services/ai.js';
+import { huellaFoto } from '../services/huella.js';
 import { leerDatosFoto, revisarDatosFoto, DIAS_VALIDOS } from '../services/foto-fecha.js';
 import { nuevoId } from '../utils/id.js';
 import { promoVigente, esDescuentoTarjeta } from '../utils/time.js';
@@ -20,7 +21,7 @@ import { confirmarGuardado, borrarMiContenido } from '../data/remoto.js';
 export const PRECIOS_PERSONA = ['Menos de $5.000', '$5.000 – $10.000', '$10.000 – $15.000', '$15.000 – $25.000', 'Más de $25.000'];
 const MAX_FOTOS_PLATO = 4;
 
-let photos = {};        // índice del plato -> [{ url, fecha, sinFecha }, ...]
+let photos = {};        // índice del plato -> [{ url, fecha, sinFecha, huella }, ...]
 let onPublished = () => {};
 
 export function setReviewPublishedHandler(fn) {
@@ -149,7 +150,7 @@ async function submitReview(event) {
             const v = await verifyDishPhoto(f.url, s.item.nombre);
             if (v.estado === 'rechazada') rechazada = true;
             if (v.estado !== 'aprobada') pendientes.push(v.motivo);
-            fotos.push({ id: nuevoId(), item: s.item.nombre, url: f.url, likes: 0, likedBy: [], verificada: v.estado === 'aprobada', tomada: f.fecha ? f.fecha.toISOString() : null });
+            fotos.push({ id: nuevoId(), item: s.item.nombre, url: f.url, likes: 0, likedBy: [], verificada: v.estado === 'aprobada', tomada: f.fecha ? f.fecha.toISOString() : null, huella: f.huella || null });
         }
     }
     // Si ninguna foto trae la fecha en que se tomó, no se puede comprobar la visita: la revisa un moderador
@@ -241,7 +242,8 @@ registerActions({
                 const datos = await leerDatosFoto(file);
                 const revision = revisarDatosFoto(datos, local);
                 if (!revision.ok) { showToast(revision.motivo, 5500); continue; }
-                photos[idx].push({ url: await compressImage(file), fecha: datos.fecha, sinFecha: revision.sinFecha });
+                const url = await compressImage(file);
+                photos[idx].push({ url, fecha: datos.fecha, sinFecha: revision.sinFecha, huella: await huellaFoto(url) });
             } catch (err) {
                 showToast(err.message);
             }

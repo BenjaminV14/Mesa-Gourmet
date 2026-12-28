@@ -238,7 +238,11 @@ Deno.serve(async (req) => {
   // 4. Verificar cada foto con IA (de a 4 a la vez) y aplicar el resultado
   criterio = await criterioDelAdministrador().catch(() => "");
   const revisar = async (foto: Foto) => {
-    const verdict = await verificarFoto(foto);
+    // Antes de gastar la IA: ¿es una foto copiada de otra reseña? (actualizacion-12-fotos-repetidas.sql)
+    const { data: repetida } = await admin.rpc("foto_repetida", { p_foto: foto.id });
+    const verdict: Verdict = typeof repetida === "string" && repetida
+      ? { estado: "revision", motivo: repetida }
+      : await verificarFoto(foto);
     if (verdict.estado === "aprobada") {
       await admin.from("resena_fotos").update({ verificada: true }).eq("id", foto.id);
     } else {
